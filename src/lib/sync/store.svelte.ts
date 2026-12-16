@@ -19,6 +19,7 @@ import {
 	overlayPendingWrites,
 	splitPendingWrites,
 } from "./reconcile.ts";
+import { collapseByShow } from "./show-identity.ts";
 import { flushWrites, syncDeltas, syncSnapshot } from "./sync.remote.ts";
 import type {
 	ContentType,
@@ -382,16 +383,7 @@ class SyncStore {
 			return;
 		}
 		const now = Date.now();
-		// Keyed, so a duplicate episode in `inputs` collapses to its last entry.
-		const touched: Record<string, ProgressRecord> = {};
-		for (const input of inputs) {
-			const progressKey = progressKeyFor(
-				input.contentId,
-				input.season,
-				input.episode,
-			);
-			touched[progressKey] = { ...input, progressKey, lastWatched: now };
-		}
+		const touched = collapseByShow(inputs, this.#progress, now);
 		this.#enqueue(
 			...Object.values(touched).map(
 				(record): PendingWrite => ({

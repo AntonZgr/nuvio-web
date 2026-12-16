@@ -186,8 +186,30 @@
 			}
 		}
 
+		// One card per show: the same series can carry progress under two id
+		// namespaces (e.g. mal + kitsu) resolving to one videoId, and a title
+		// can hold a second id from another provider entirely. Collapse to the
+		// newest row per show identity (series: videoId without the episode
+		// suffix; movies: the id itself). Rows arrive newest-first, so the
+		// first sighting wins.
+		const seenShows = new Set<string>();
 		return [...cards.values()]
-			.filter((item) => item.progress < 0.9)
+			.filter((item) => {
+				if (item.progress >= 0.9) {
+					return false;
+				}
+				const vid = item.videoId ?? "";
+				const show =
+					item.type === "series" && vid.includes(":")
+						? vid.slice(0, vid.lastIndexOf(":"))
+						: vid || item.id;
+				const key = `${item.type}:${show}`;
+				if (seenShows.has(key)) {
+					return false;
+				}
+				seenShows.add(key);
+				return true;
+			})
 			.slice(0, CONTINUE_WATCHING_LIMIT);
 	});
 
@@ -612,7 +634,10 @@
         <div
           class="no-scrollbar -mx-2 max-sm:-mx-6 flex gap-4 overflow-x-auto scroll-smooth px-2 max-sm:px-6 pt-1 pb-2"
         >
-          {#each resume as item (`${item.type}:${item.videoId}`)}
+          <!-- Keyed by content id: the same series can be tracked under two id
+               namespaces (e.g. mal + kitsu) resolving to one videoId, and a
+               type:videoId key then collides (each_key_duplicate). -->
+          {#each resume as item (item.id)}
             <ContinueWatchingCard {item} onClear={dismiss} />
           {/each}
         </div>

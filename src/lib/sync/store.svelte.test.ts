@@ -526,6 +526,37 @@ describe("watch progress", () => {
 		expect(row.position).toBe(row.duration);
 	});
 
+	// Playback can reach a title under another provider's id namespace (kitsu
+	// where the profile tracks it as mal): the push merges into the existing
+	// same-show record instead of minting a second one.
+	it("merges playback under another provider id into the same show's existing row", async () => {
+		await sync.attach(1, USER_A);
+		sync.saveProgress({
+			contentId: "mal:1",
+			contentType: "series" as const,
+			videoId: "kitsu:2:12",
+			season: 2,
+			episode: 12,
+			position: 100_000,
+			duration: 200_000,
+		});
+		sync.saveProgress({
+			contentId: "kitsu:2",
+			contentType: "series" as const,
+			videoId: "kitsu:2:12",
+			season: 2,
+			episode: 12,
+			position: 200_000,
+			duration: 200_000,
+		});
+		expect(sync.progress).toHaveLength(1);
+		expect(sync.progress[0]).toMatchObject({
+			contentId: "mal:1",
+			progressKey: "mal:1_s2e12",
+			position: 200_000,
+		});
+	});
+
 	it("clearProgress queues a delete, and does nothing for an unknown row", async () => {
 		await sync.attach(1, USER_A);
 		sync.clearProgress({ contentId: "nope", season: null, episode: null });
