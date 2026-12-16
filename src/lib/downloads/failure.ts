@@ -16,6 +16,8 @@ export function failureText(error: string | null): string {
 			return m.downloads_error_playlist();
 		case "no-data":
 			return m.downloads_error_no_data();
+		case "network":
+			return m.downloads_error_network();
 		default:
 			break;
 	}
@@ -32,4 +34,20 @@ export function failureText(error: string | null): string {
 		});
 	}
 	return m.downloads_failed();
+}
+
+/** Back-to-back dropped connections before a download is called failed. */
+export const NETWORK_RETRIES = 5;
+
+/**
+ * How long to wait before retrying a download that failed with `error` for the
+ * `attempt`th time in a row, or `null` when it shouldn't be retried. Only a
+ * dropped connection is worth another go: a 404 or a DRM stream fails the
+ * same way every time.
+ */
+export function retryDelayMs(error: string, attempt: number): number | null {
+	if (error !== "network" || attempt < 1 || attempt > NETWORK_RETRIES) {
+		return null;
+	}
+	return Math.min(2000 * 2 ** (attempt - 1), 30_000);
 }

@@ -81,7 +81,18 @@ export class Aborted extends Error {}
 
 /** What a download that threw failed with: a code the page words. */
 export function failureOf(error: unknown): DownloadFailure {
-	return error instanceof DownloadError ? error.code : "failed";
+	if (error instanceof DownloadError) {
+		return error.code;
+	}
+	// `fetch` and a body read reject with a `TypeError` when the connection
+	// drops : or when the OS froze the app mid-request (a locked phone).
+	if (
+		error instanceof TypeError ||
+		(error instanceof DOMException && error.name === "NetworkError")
+	) {
+		return "network";
+	}
+	return "failed";
 }
 
 /** A free-space check against `free` bytes, for a `Disk`. */

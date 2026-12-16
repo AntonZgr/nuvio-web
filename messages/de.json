@@ -542,6 +542,7 @@
 	"downloads_error_http": "Die Quelle antwortete mit {status}.",
 	"downloads_error_live": "Das ist ein Livestream: Er endet nie und kann daher nicht heruntergeladen werden.",
 	"downloads_error_no_data": "Die Quelle hat keine Daten gesendet.",
+	"downloads_error_network": "Die Verbindung wurde unterbrochen.",
 	"downloads_error_playlist": "Diese Playlist kann nicht heruntergeladen werden.",
 	"downloads_error_storage": "Nicht genug Speicherplatz: Benötigt werden {needed}, frei sind {free}.",
 	"downloads_failed": "Fehlgeschlagen",

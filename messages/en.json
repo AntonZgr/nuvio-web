@@ -542,6 +542,7 @@
 	"downloads_error_http": "The source answered {status}.",
 	"downloads_error_live": "This is a live stream : it never ends, so it can't be downloaded.",
 	"downloads_error_no_data": "The source sent no data.",
+	"downloads_error_network": "The connection dropped.",
 	"downloads_error_playlist": "This playlist can't be downloaded.",
 	"downloads_error_storage": "Not enough storage: this needs {needed}, {free} is free.",
 	"downloads_failed": "Failed",

@@ -21,6 +21,7 @@ export type DownloadFailure =
 	| "live"
 	| "playlist"
 	| "no-data"
+	| "network"
 	| "failed"
 	| `http:${number}`
 	| `storage:${number}:${number}`;

@@ -113,35 +113,56 @@ function opfsDisk(dir: FileSystemDirectoryHandle): Disk {
 }
 
 /**
+ * Fetches `url` straight from its host; `null` when the browser refused it
+ * (`TypeError`: no CORS headers, mixed content : or no network at all).
+ */
+async function fetchDirect(
+	url: string,
+	init: { signal: AbortSignal; headers: Record<string, string> },
+): Promise<Response | null> {
+	try {
+		return await fetch(url, { ...init, mode: "cors" });
+	} catch (error) {
+		if (init.signal.aborted) {
+			throw new Aborted();
+		}
+		if (error instanceof TypeError) {
+			return null;
+		}
+		throw error;
+	}
+}
+
+/**
  * Fetches `url` directly, and through the same-origin pass-through when the
  * browser can't: a host without CORS headers, or plain `http:` from an
  * `https:` page (the CSP and mixed-content rules both refuse it). Either
  * failure surfaces as a `TypeError`; once one does, the rest of the download
- * goes through the proxy too.
+ * goes through the proxy too : unless the proxy fails the same way, which
+ * means the connection dropped, not CORS.
  */
 const fetchSource: SourceFetch = async (url, plan, signal, range = null) => {
 	const headers: Record<string, string> = {};
 	if (range) {
 		headers.range = `bytes=${range.start}-${range.end ?? ""}`;
 	}
-	if (!plan.viaProxy) {
-		try {
-			return await fetch(url, { signal, headers, mode: "cors" });
-		} catch (error) {
-			if (signal.aborted) {
-				throw new Aborted();
-			}
-			if (!(error instanceof TypeError)) {
-				throw error;
-			}
-			plan.viaProxy = true;
+	const switching = !plan.viaProxy;
+	if (switching) {
+		const direct = await fetchDirect(url, { signal, headers });
+		if (direct) {
+			return direct;
 		}
+		plan.viaProxy = true;
 	}
 	try {
 		return await fetch(proxiedUrl(url), { signal, headers });
 	} catch (error) {
 		if (signal.aborted) {
 			throw new Aborted();
+		}
+		if (switching) {
+			// Neither got through: don't pin the download to the proxy for it.
+			plan.viaProxy = false;
 		}
 		throw error;
 	}

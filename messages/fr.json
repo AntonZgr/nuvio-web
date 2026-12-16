@@ -542,6 +542,7 @@
 	"downloads_error_http": "La source a répondu {status}.",
 	"downloads_error_live": "C'est un flux en direct : il ne se termine jamais, il ne peut donc pas être téléchargé.",
 	"downloads_error_no_data": "La source n'a envoyé aucune donnée.",
+	"downloads_error_network": "La connexion a été interrompue.",
 	"downloads_error_playlist": "Cette playlist ne peut pas être téléchargée.",
 	"downloads_error_storage": "Espace insuffisant : {needed} nécessaires, {free} disponibles.",
 	"downloads_failed": "Échec",

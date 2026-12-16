@@ -1,5 +1,6 @@
 import { browser } from "$app/env";
 import { resolve } from "$app/paths";
+import { retryDelayMs } from "./failure.ts";
 import { DOWNLOADS_DIR, downloadFileUrl } from "./files.ts";
 import {
 	addLocalDownload,
@@ -25,6 +26,12 @@ import type {
  * tunnel. A download interrupted by closing the tab is `downloading` in
  * IndexedDB with nobody working on it; `attach` puts it back in the queue and
  * the worker resumes it from what is already on disk.
+ *
+ * A web app can't keep downloading in the background: a locked phone freezes
+ * it (iOS within seconds), and the request dies with the connection. So a
+ * download that drops its connection goes back in the queue instead of
+ * failing, and the queue holds while the app is hidden or offline, picking up
+ * from what is on disk the moment it is back in front.
  *
  * In the desktop app the server downloads into a folder on the computer
  * instead (`local-downloads.ts`): the list comes from there, polled while
@@ -77,6 +84,24 @@ class DownloadManager {
 	readonly #subtitles = new Map<string, NewDownload["subtitleSources"]>();
 	/** Resolved when the worker lets go of a download (see `remove`). */
 	readonly #released = new Map<string, () => void>();
+	/** Dropped connections in a row, per download; progress clears it. */
+	readonly #retries = new Map<string, number>();
+	/** Set while the queue waits out a retry delay, or for the app to wake. */
+	#held: ReturnType<typeof setTimeout> | "until-wake" | null = null;
+
+	constructor() {
+		if (browser) {
+			// The app came back to the front, or back online: pick the queue up.
+			const wake = () => {
+				if (document.visibilityState === "visible" && navigator.onLine) {
+					this.#release();
+					this.#pump();
+				}
+			};
+			document.addEventListener("visibilitychange", wake);
+			window.addEventListener("online", wake);
+		}
+	}
 
 	/** Downloads go to a folder on this computer, through the desktop app's server. */
 	get onDisk(): boolean {
@@ -134,6 +159,8 @@ class DownloadManager {
 		this.#worker?.terminate();
 		this.#worker = null;
 		this.#active = null;
+		this.#release();
+		this.#retries.clear();
 		this.#owner = null;
 		this.items = [];
 		this.ready = false;
@@ -279,6 +306,41 @@ class DownloadManager {
 		}
 	}
 
+	#release(): void {
+		if (this.#held !== null && this.#held !== "until-wake") {
+			clearTimeout(this.#held);
+		}
+		this.#held = null;
+	}
+
+	/**
+	 * A dropped connection: back in the queue, to be retried once the app is in
+	 * front and online, after a growing delay. Retries while hidden don't count,
+	 * since that is the OS freezing the app, not the source failing. Returns
+	 * false once it has failed too often in a row to keep trying.
+	 */
+	#requeue(id: string): boolean {
+		const asleep =
+			document.visibilityState === "hidden" || navigator.onLine === false;
+		const attempt = asleep ? 0 : (this.#retries.get(id) ?? 0) + 1;
+		const delay = asleep ? null : retryDelayMs("network", attempt);
+		if (!asleep && delay === null) {
+			this.#retries.delete(id);
+			return false;
+		}
+		this.#retries.set(id, attempt);
+		this.#patch(id, { status: "queued", error: null });
+		this.#release();
+		this.#held =
+			delay === null
+				? "until-wake"
+				: setTimeout(() => {
+						this.#held = null;
+						this.#pump();
+					}, delay);
+		return true;
+	}
+
 	#patch(id: string, patch: Partial<DownloadRecord>): void {
 		const item = this.items.find((row) => row.id === id);
 		if (!item) {
@@ -304,7 +366,7 @@ class DownloadManager {
 
 	/** Oldest queued first, so the queue runs in the order it was filled. */
 	#pump(): void {
-		if (this.#active) {
+		if (this.#active || this.#held !== null) {
 			return;
 		}
 		const next = this.items.findLast((item) => item.status === "queued");
@@ -323,14 +385,18 @@ class DownloadManager {
 	#receive(event: WorkerEvent): void {
 		switch (event.type) {
 			case "progress":
+				this.#retries.delete(event.id);
 				this.#patch(event.id, event.patch);
 				return;
 			case "done":
+				this.#retries.delete(event.id);
 				this.#patch(event.id, event.patch);
 				this.#subtitles.delete(event.id);
 				break;
 			case "failed":
-				this.#patch(event.id, { status: "error", error: event.error });
+				if (event.error !== "network" || !this.#requeue(event.id)) {
+					this.#patch(event.id, { status: "error", error: event.error });
+				}
 				break;
 			case "aborted":
 				this.#patch(event.id, { status: "paused" });

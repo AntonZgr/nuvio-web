@@ -542,6 +542,7 @@
 	"downloads_error_http": "La fuente respondió {status}.",
 	"downloads_error_live": "Es una emisión en directo: nunca termina, así que no se puede descargar.",
 	"downloads_error_no_data": "La fuente no envió ningún dato.",
+	"downloads_error_network": "Se perdió la conexión.",
 	"downloads_error_playlist": "Esta lista de reproducción no se puede descargar.",
 	"downloads_error_storage": "No hay espacio suficiente: hacen falta {needed} y hay {free} libres.",
 	"downloads_failed": "Error",

@@ -50,6 +50,13 @@ resume, delete, or play.
 - **Resumable.** Closing the tab pauses a download. It picks up where it left
   off the next time the app is open: a file continues from the bytes already
   saved, and an HLS download skips the segments it already has.
+- **Foreground only, in the browser.** A web app can't download in the
+  background: locking the phone or switching apps freezes it (iOS within
+  seconds), and the connection drops. A download cut off that way goes back in
+  the queue instead of failing, and carries on from where it stopped as soon as
+  the app is back in front and online. A connection that keeps dropping while
+  the app is open is retried a few times, further apart each time, before the
+  download shows as failed.
 - **Played from the device.** Once a download finishes, the player uses the
   saved copy for that title, even online, and whichever source you picked.
 
