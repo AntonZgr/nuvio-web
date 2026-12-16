@@ -10,8 +10,10 @@ browser's `Origin` header, so SvelteKit's cross-site check rejects every write
 with `403 Cross-site remote requests are forbidden`. Only non-`GET` requests are
 checked, which is why the app looks fine until you try to change something.
 
-Behind such a proxy, set `HOST_HEADER` (and `PROTOCOL_HEADER`). `ORIGIN` and
-`NUVIO_BUILD_ORIGIN` no longer do anything. See [Configuration](configuration).
+Behind such a proxy, set `HOST_HEADER` (and `PROTOCOL_HEADER`). The same 403
+comes from an `ORIGIN` variable that doesn't match the address in the browser
+exactly: it overrides the origin taken from the request, so unset it. See
+[Configuration](configuration).
 
 ## The home feed is empty
 

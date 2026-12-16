@@ -45,8 +45,13 @@ you control. The full list is in the
 A request from another site carries that site's `Origin`, which never names this
 host, so the cross-site check still refuses it.
 
-`ORIGIN` and `NUVIO_BUILD_ORIGIN` from earlier releases are gone, and setting
-them does nothing.
+Leave `ORIGIN` unset. The adapter still reads it, and when it is set it replaces
+the origin taken from the request: the server then believes it lives at that
+URL, whatever the browser asked for. One that doesn't match the address in the
+browser exactly (scheme, host and port) turns every sign-in and every other
+write into `403 Cross-site remote requests are forbidden`. A host that serves
+the app under more than one address (a preview per pull request, a canary
+domain) gets that wrong easily. `NUVIO_BUILD_ORIGIN` is gone and does nothing.
 
 ### Shutdown
 

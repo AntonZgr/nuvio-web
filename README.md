@@ -171,8 +171,9 @@ headers that carry the public ones:
 | `HOST_HEADER`     | the `Host` header | Behind a proxy that rewrites the host |
 | `PORT`            | `3000`            | To listen on another port             |
 
-The `ORIGIN` variable from earlier releases does nothing now. Details in
-[Configuration](docs/configuration.md).
+Leave `ORIGIN` unset: it overrides the origin taken from the request, and one
+that doesn't match the address in the browser makes every sign-in a 403. Details
+in [Configuration](docs/configuration.md).
 
 Running it on the public internet is on you: put it behind HTTPS and whatever
 access control you would give any other self-hosted app.
