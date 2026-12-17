@@ -69,7 +69,10 @@ through the server. Two things trigger it:
   It is decoded with WebAssembly and re-encoded to stereo, and the stream loader
   says so while it switches. The player reads the file's audio tracks as
   playback starts and switches straight away; the silence check a few seconds in
-  is only a backstop. Surround is not preserved.
+  is only a backstop. Surround is not preserved: it is folded to stereo, center
+  and surrounds included, and a limiter pulls the loud peaks of that fold-down
+  under full scale (−1.5 dBFS, headroom for the encoder) instead of letting them
+  clip.
 - **A container the browser refuses** (Matroska where `<video>` doesn't play
   it). Audio the browser decodes is copied as is.
 

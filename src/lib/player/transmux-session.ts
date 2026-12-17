@@ -19,6 +19,7 @@ import {
 import { m } from "#lib/i18n/index.js";
 import { preferredTrackIndex } from "#lib/player/audio-language.js";
 import { downmixToStereo } from "#lib/player/downmix.js";
+import { PeakLimiter } from "#lib/player/limiter.js";
 import type { AudioTrackOption } from "#lib/player/media.js";
 import { MkvTextTracks } from "#lib/player/mkv-text-tracks.js";
 import {
@@ -79,7 +80,12 @@ interface Attachment {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function toStereo(sample: AudioSample): AudioSample {
+/**
+ * Folds a decoded sample to stereo. More than two channels go through
+ * `limiter`: the fold-down adds them up past full scale, which the encoder
+ * would otherwise clip.
+ */
+function toStereo(sample: AudioSample, limiter: PeakLimiter): AudioSample {
 	if (sample.numberOfChannels === 2) {
 		return sample;
 	}
@@ -91,8 +97,17 @@ function toStereo(sample: AudioSample): AudioSample {
 			return plane;
 		},
 	);
+	const data = downmixToStereo(planes);
+	if (planes.length > 2) {
+		const frames = sample.numberOfFrames;
+		limiter.process(
+			data.subarray(0, frames),
+			data.subarray(frames),
+			sample.sampleRate,
+		);
+	}
 	return new AudioSample({
-		data: downmixToStereo(planes),
+		data,
 		format: "f32-planar",
 		numberOfChannels: 2,
 		sampleRate: sample.sampleRate,
@@ -517,6 +532,8 @@ export class TransmuxSession {
 
 	#convert(el: HTMLVideoElement, plan: AudioPlan, start: number, mine: number) {
 		const { video, encoded } = this.#opened;
+		// One per run: a seek restarts from a new spot, with nothing to recover from.
+		const limiter = new PeakLimiter();
 		return Conversion.init({
 			input: this.#input,
 			output: this.#output(el, mine),
@@ -532,7 +549,7 @@ export class TransmuxSession {
 					: {
 							codec: encoded,
 							forceTranscode: true,
-							process: toStereo,
+							process: (sample) => toStereo(sample, limiter),
 							processedNumberOfChannels: 2,
 						};
 			},
