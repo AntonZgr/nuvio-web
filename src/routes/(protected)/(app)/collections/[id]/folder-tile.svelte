@@ -85,6 +85,6 @@
     )}
   >
     {folder.title}
-    {#if count != null}<span class="opacity-70">{count}</span>{/if}
+    {#if count != null}<span class="font-normal tabular-nums">{count}</span>{/if}
   </button>
 {/if}
