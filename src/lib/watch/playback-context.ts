@@ -49,6 +49,28 @@ export function parseVideoId(
 	return { contentId, season: undefined, episode: undefined };
 }
 
+/** One episode in the playback context's list: its video id and the meta's
+ *  own season/episode. */
+export interface MetaEpisode {
+	videoId: string;
+	season: number;
+	episode: number;
+}
+
+/** The meta's own season/episode for one video, when the context lists it:
+ *  some addons spell episode ids per season (kitsu:48649:12 is S2E12), and
+ *  parseVideoId's single-suffix fallback would save those as season 1.
+ *  `episodeRow` defaults a missing number to 0, so only a real pair counts. */
+export function metaEpisodeSlot(
+	episodes: readonly MetaEpisode[],
+	videoId: string,
+): { season: number; episode: number } | null {
+	const listed = episodes.find((episode) => episode.videoId === videoId);
+	return listed && listed.season > 0 && listed.episode > 0
+		? { season: listed.season, episode: listed.episode }
+		: null;
+}
+
 /** The server-side progress-key format: `contentId` or `contentId_s{S}e{E}`. */
 export function progressKey(
 	contentId: string,
@@ -254,7 +276,8 @@ const slotKey = (
 type VideoIndex = ReturnType<typeof indexVideos>;
 
 /** Content ids the videos live under, `SxEy` → every video listed there, and
- *  each video's own `SxEy`s (meta fields and its parsed id). */
+ *  each video's own `SxEy` (its meta fields, or — when the meta names none —
+ *  the id it parses to). */
 function indexVideos(type: string, videos: readonly MetaVideo[]) {
 	const contentIds = new Set<string>();
 	const bySlot = new Map<string, string[]>();
@@ -262,10 +285,10 @@ function indexVideos(type: string, videos: readonly MetaVideo[]) {
 	for (const video of videos) {
 		const parsed = parseVideoId(type, video.id);
 		contentIds.add(parsed.contentId);
-		const slots = [
-			slotKey(video.season, video.episode),
-			slotKey(parsed.season, parsed.episode),
-		];
+		// Meta's own season/episode win; the parsed id's slot is only the
+		// fallback when the meta names none.
+		const own = slotKey(video.season, video.episode);
+		const slots = own ? [own] : [slotKey(parsed.season, parsed.episode)];
 		slotsOf.set(video.id, slots);
 		for (const key of new Set(slots)) {
 			if (key) {

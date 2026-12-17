@@ -126,15 +126,16 @@ export async function pullContinueWatching(
 				};
 
 				const complete = row.position >= row.duration * 0.9;
+				const { season, episode } = listedEpisode(row, meta?.videos);
 
 				// Still mid-episode → resume it.
 				if (!complete) {
 					return {
 						...base,
 						videoId: row.videoId,
-						season: row.season,
-						episode: row.episode,
-						episodeTitle: episodeTitle(meta?.videos, row.season, row.episode),
+						season,
+						episode,
+						episodeTitle: episodeTitle(meta?.videos, season, episode),
 						progress: row.position / row.duration,
 						remainingMs: Math.max(0, row.duration - row.position),
 					};
@@ -142,7 +143,7 @@ export async function pullContinueWatching(
 
 				// Finished. For a series, roll forward to the next episode.
 				if (row.contentType === "series" && meta?.videos) {
-					const next = nextEpisode(meta.videos, row.season, row.episode);
+					const next = nextEpisode(meta.videos, season, episode);
 					if (next) {
 						return {
 							...base,
@@ -163,6 +164,26 @@ export async function pullContinueWatching(
 	).filter((item): item is NonNullable<typeof item> => item !== null);
 
 	return items.slice(0, CONTINUE_WATCHING_LIMIT);
+}
+
+/** The meta's own video entry is the authority on which episode a row is:
+ *  a row's season/episode come from parsing the video id, and some addons
+ *  spell episode ids per season under one content id (kitsu:48649:12 is
+ *  S2E12), which parses as S1E12. */
+function listedEpisode(
+	row: Pick<ProgressRecord, "contentType" | "videoId" | "season" | "episode">,
+	videos: Meta["videos"],
+): Pick<ProgressRecord, "season" | "episode"> {
+	if (row.contentType === "series" && videos) {
+		const listed = videos.find((video) => video.id === row.videoId);
+		if (listed) {
+			return {
+				season: listed.season ?? row.season,
+				episode: listed.episode ?? row.episode,
+			};
+		}
+	}
+	return { season: row.season, episode: row.episode };
 }
 
 /**

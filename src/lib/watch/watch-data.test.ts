@@ -102,6 +102,69 @@ describe("pullContinueWatching", () => {
 		});
 	});
 
+	// Some addons spell episode ids per season under one content id
+	// (kitsu:20:12 is S2E12), which parseVideoId reads as S1E12 : the meta's
+	// own video entry is the authority on which episode a row is.
+	it("trusts the meta's season over a row parsed from a per-season id", async () => {
+		const nuvio = nuvioWith([
+			row({
+				content_id: "mal:1",
+				content_type: "series",
+				video_id: "kitsu:20:12",
+				season: 1,
+				episode: 12,
+				position: 111_865,
+				duration: 1_441_947,
+			}),
+		]);
+		const [item] = await pullContinueWatching(
+			nuvio,
+			lookup({
+				"mal:1": {
+					name: "Show",
+					videos: [
+						{ id: "kitsu:10:12", season: 1, episode: 12 },
+						{ id: "kitsu:20:12", season: 2, episode: 12 },
+					],
+				},
+			}),
+		);
+		expect(item).toMatchObject({ season: 2, episode: 12 });
+	});
+
+	it("seeds the roll-forward with the meta's episode, not the row's parsed one", async () => {
+		const nuvio = nuvioWith([
+			row({
+				content_id: "mal:1",
+				content_type: "series",
+				video_id: "kitsu:20:5",
+				season: 1,
+				episode: 5,
+				position: 595_000,
+				duration: 600_000,
+			}),
+		]);
+		const [item] = await pullContinueWatching(
+			nuvio,
+			lookup({
+				"mal:1": {
+					name: "Show",
+					videos: [
+						{ id: "kitsu:10:5", season: 1, episode: 5 },
+						{ id: "kitsu:10:6", season: 1, episode: 6 },
+						{ id: "kitsu:20:5", season: 2, episode: 5 },
+						{ id: "kitsu:20:6", season: 2, episode: 6 },
+					],
+				},
+			}),
+		);
+		expect(item).toMatchObject({
+			videoId: "mal:1:2:6",
+			season: 2,
+			episode: 6,
+		});
+	});
+
 	it("falls back to the content id when no addon knows the title", async () => {
 		const nuvio = nuvioWith([row({})]);
 		const [item] = await pullContinueWatching(nuvio, lookup());

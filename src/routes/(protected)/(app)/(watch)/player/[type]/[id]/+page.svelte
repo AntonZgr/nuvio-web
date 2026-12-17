@@ -48,6 +48,7 @@
 	} from "#lib/watch/playback.svelte.js";
 	import {
 		assemblePlaybackContext,
+		metaEpisodeSlot,
 		parseVideoId,
 		resumePoint,
 		resumeRowFor,
@@ -439,12 +440,16 @@
 	function progressReporter() {
 		const path = page.url.pathname;
 		const stream = selection;
+		// The meta's own season/episode win: per-season episode ids
+		// (kitsu:48649:12 is S2E12) parse as season 1.
+		const slot =
+			type === "series" ? metaEpisodeSlot(context.episodes, id) : null;
 		const record = {
 			contentId: parsed.contentId,
 			contentType: type === "series" ? ("series" as const) : ("movie" as const),
 			videoId: id,
-			season: parsed.season ?? null,
-			episode: parsed.episode ?? null,
+			season: slot?.season ?? parsed.season ?? null,
+			episode: slot?.episode ?? parsed.episode ?? null,
 		};
 		let known = false;
 		return (position: number, duration: number) => {

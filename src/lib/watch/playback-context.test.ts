@@ -364,6 +364,36 @@ describe("titleProgressFor", () => {
 		expect(map["kitsu:1:2"].fraction).toBe(0.4);
 	});
 
+	// Some addons merge a show's seasons under separate provider entries: S1
+	// under kitsu:10, S2 under kitsu:20, all one MAL id. Their episode ids
+	// carry a single trailing number, which parseVideoId reads as season 1 :
+	// the meta's own season must win, or a row spelling the id per season
+	// cross-marks the same-numbered episode of the other season.
+	it("marks a mislabelled row against the video it names", () => {
+		const map = titleProgressFor(
+			[
+				row({
+					contentId: "mal:1",
+					videoId: "kitsu:20:12",
+					season: 1,
+					episode: 12,
+					position: 111_865,
+					duration: 1_441_947,
+				}),
+			],
+			"series",
+			"mal:1",
+			{
+				videos: [
+					video({ id: "kitsu:10:12", season: 1, episode: 12 }),
+					video({ id: "kitsu:20:12", season: 2, episode: 12 }),
+				],
+			},
+		);
+		expect(map["kitsu:20:12"].fraction).toBeCloseTo(111_865 / 1_441_947);
+		expect(map["kitsu:10:12"]).toBeUndefined();
+	});
+
 	it("ignores other titles and keeps the furthest of two rows for one episode", () => {
 		const map = titleProgressFor(
 			[
@@ -468,6 +498,21 @@ describe("titleProgressFor", () => {
 				history: [watched("tt9", null, null)],
 			});
 			expect(map.tt9.completed).toBe(true);
+		});
+
+		// A season 1 history entry under the merged MAL id must not reach the
+		// same-numbered season 2 episode: the meta's own season is the only
+		// slot a video is indexed under.
+		it("does not cross-mark another season through a single-suffix episode id", () => {
+			const map = titleProgressFor([], "series", "mal:1", {
+				videos: [
+					video({ id: "kitsu:10:12", season: 1, episode: 12 }),
+					video({ id: "kitsu:20:12", season: 2, episode: 12 }),
+				],
+				history: [watched("mal:1", 1, 12)],
+			});
+			expect(map["kitsu:10:12"]).toEqual({ fraction: 1, completed: true });
+			expect(map["kitsu:20:12"]).toBeUndefined();
 		});
 	});
 });
