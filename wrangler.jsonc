@@ -15,7 +15,7 @@
 	// route below, or attach a Custom Domain in the dashboard instead.
 	"workers_dev": false,
 	"preview_urls": false,
-	// "routes": [{ "pattern": "nuvio.example.com", "custom_domain": true }],
+	"routes": [{ "pattern": "nuvio.antonziegler.com", "custom_domain": true }],
 
 	"assets": {
 		"directory": "build-cloudflare/assets",
@@ -30,8 +30,8 @@
 	"vars": {
 		// Your Access team domain and the application's AUD tag (Zero Trust →
 		// Access → Applications → your app → Overview).
-		"ACCESS_TEAM_DOMAIN": "",
-		"ACCESS_AUD": "",
+		"ACCESS_TEAM_DOMAIN": "antonzgr.cloudflareaccess.com",
+		"ACCESS_AUD": "75e3312c69c8915435dec74ef1ea7303b31c172a4bd7bc1b5ccf89d56361997c",
 		// e.g. "/party/,/api/party/,/_app/remote/" to let watch-party guests in
 		// (pair with an Access "Bypass" policy on the same paths).
 		"ACCESS_PUBLIC_PATHS": "",
