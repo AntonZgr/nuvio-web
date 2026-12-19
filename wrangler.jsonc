@@ -1,0 +1,45 @@
+// Cloudflare deployment (see docs/cloudflare.md). Build first:
+//   NUVIO_TARGET=cloudflare bun run build
+// then:
+//   bunx wrangler deploy
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "nuvio-web",
+	"main": "cloudflare/worker.ts",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat"],
+	// The SvelteKit server the build writes (cloudflare/adapter.js).
+	"alias": { "nuvio:server": "./build-cloudflare/server/server.js" },
+
+	// Only reachable through your own domain, behind Cloudflare Access. Set the
+	// route below, or attach a Custom Domain in the dashboard instead.
+	"workers_dev": false,
+	"preview_urls": false,
+	// "routes": [{ "pattern": "nuvio.example.com", "custom_domain": true }],
+
+	"assets": {
+		"directory": "build-cloudflare/assets",
+		"binding": "ASSETS"
+	},
+
+	"durable_objects": {
+		"bindings": [{ "name": "INSTANCE", "class_name": "NuvioInstance" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["NuvioInstance"] }],
+
+	"vars": {
+		// Your Access team domain and the application's AUD tag (Zero Trust →
+		// Access → Applications → your app → Overview).
+		"ACCESS_TEAM_DOMAIN": "",
+		"ACCESS_AUD": "",
+		// e.g. "/party/,/api/party/,/_app/remote/" to let watch-party guests in
+		// (pair with an Access "Bypass" policy on the same paths).
+		"ACCESS_PUBLIC_PATHS": "",
+		// Addresses allowed on /admin (comma separated).
+		"NUVIO_ADMIN_EMAILS": "",
+		"NUVIO_LOG_FORMAT": "json"
+	},
+	// Secrets (not here): bunx wrangler secret put NUVIO_SESSION_SECRET
+
+	"observability": { "enabled": true }
+}

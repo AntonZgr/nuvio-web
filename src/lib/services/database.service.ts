@@ -1,7 +1,7 @@
-import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
+import type { Database } from "bun:sqlite";
 import path from "node:path";
 import type { DisposableService } from "./container.ts";
+import { openDatabaseFile } from "./database-file.ts";
 import type { Logger } from "./logger.service.ts";
 
 const SCHEMA = `
@@ -143,10 +143,8 @@ export class DatabaseService implements DisposableService {
 	/** Opens on first call. Throws when the directory is unwritable. */
 	connect(): Database {
 		if (!this.#connection) {
-			const dir = this.directory;
-			mkdirSync(dir, { recursive: true });
 			this.#connection = DatabaseService.migrate(
-				new Database(path.join(dir, "nuvio.sqlite")),
+				openDatabaseFile(this.directory, "nuvio.sqlite"),
 			);
 		}
 		return this.#connection;

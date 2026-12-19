@@ -1,0 +1,17 @@
+{
+	// The Cloudflare build: the Worker entry, its runtime, and the
+	// `*.cloudflare.ts` swaps under src/, checked against the Workers types,
+	// with `bun:sqlite` and `bun` resolved to their stand-ins as in the build.
+	//   bunx tsc -p cloudflare/tsconfig.json
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"types": ["@cloudflare/workers-types", "node", "$app/types"],
+		"paths": {
+			"bun:sqlite": ["./runtime/sqlite.ts"],
+			"bun": ["./runtime/bun.ts"],
+			"nuvio:server": ["./server.d.ts"]
+		}
+	},
+	"include": ["./**/*.ts", "../src/**/*.cloudflare.ts", "../src/app.d.ts"],
+	"exclude": ["./**/*.test.ts", "./runtime/sqlite.harness.ts", "./vite.ts"]
+}

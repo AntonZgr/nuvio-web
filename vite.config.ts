@@ -1,11 +1,15 @@
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
-import adapter from "@sveltejs/adapter-bun";
+import bunAdapter from "@sveltejs/adapter-bun";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
+import cloudflareAdapter from "./cloudflare/adapter.js";
+import { cloudflarePlatform, isCloudflareBuild } from "./cloudflare/vite.ts";
 
 export default defineConfig({
 	plugins: [
+		// `NUVIO_TARGET=cloudflare`: swaps the Bun-only server modules (docs/cloudflare.md).
+		isCloudflareBuild && cloudflarePlatform(),
 		paraglideVitePlugin({
 			project: "./project.inlang",
 			outdir: "./src/lib/i18n/paraglide",
@@ -32,11 +36,13 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes("node_modules") ? undefined : true,
 				experimental: { async: true },
 			},
-			adapter: adapter({
-				buildOptions: {
-					compile: true,
-				},
-			}),
+			adapter: isCloudflareBuild
+				? cloudflareAdapter()
+				: bunAdapter({
+						buildOptions: {
+							compile: true,
+						},
+					}),
 			// No fixed origin, so one published image serves any URL: the adapter
 			// takes it from each request, the scheme from the browser's `Origin`
 			// when it names this host (`patches/`, docs/configuration.md).

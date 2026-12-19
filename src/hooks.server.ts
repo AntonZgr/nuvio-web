@@ -22,6 +22,7 @@ import { i18nHandle } from "#lib/i18n/server.js";
 import { backendOrigin } from "#lib/nuvio/backend.js";
 import { NuvioApiError } from "#lib/nuvio/index.js";
 import { ACTIVITY } from "#lib/services/activity.service.js";
+import { registerBackgroundTask } from "#lib/services/background.js";
 import {
 	ADMIN,
 	type AdminService,
@@ -33,6 +34,7 @@ import {
 import { createRequestScope, serverServices } from "#lib/services/server.js";
 import type { StoredSession } from "#lib/services/session.service.js";
 import { SESSION_STORE } from "#lib/services/session-store.service.js";
+import { NUVIO_SYNC } from "#lib/userdata/tokens.js";
 import { dev } from "$app/env";
 import { NUVIO_ALLOW_CUSTOM_BACKENDS } from "$app/env/private";
 
@@ -338,6 +340,11 @@ export const appHandle: Handle = async ({ event, resolve }) => {
 // language.
 /** `NUVIO_ALLOW_CUSTOM_BACKENDS` is a starting point: an admin's own choice on /admin wins. */
 export const init: ServerInit = () => {
+	// No-op on Bun (the sync keeps its own timer); the Durable Object's alarm on Cloudflare.
+	registerBackgroundTask({
+		tick: () => serverServices.get(NUVIO_SYNC).backgroundTick(),
+		hasWork: () => serverServices.get(NUVIO_SYNC).hasWork(),
+	});
 	if (!NUVIO_ALLOW_CUSTOM_BACKENDS) {
 		return;
 	}
@@ -352,7 +359,8 @@ export const handle = sequence(i18nHandle, appHandle);
 // The adapter emits it on SIGTERM / SIGINT once in-flight requests are done
 // (or cut off at `SHUTDOWN_TIMEOUT`): let background syncs finish, then close
 // SQLite. Not under `vite dev`, which never emits it and re-imports this file.
-if (!dev) {
+// (Cloudflare has no such signal: `process.on` may be missing there.)
+if (!dev && typeof process.on === "function") {
 	process.on("sveltekit:shutdown", async (reason: string) => {
 		hooksLogger().info("Shutting down", { reason });
 		await serverServices.shutdown();

@@ -74,3 +74,7 @@ examples/
 
 # Desktop app (Electrobun)
 desktop/
+
+# Cloudflare build output and local state
+build-cloudflare
+.wrangler

@@ -22,6 +22,11 @@
 					"icon": "container"
 				},
 				{
+					"slug": "cloudflare",
+					"title": "Cloudflare",
+					"icon": "cloud"
+				},
+				{
 					"slug": "desktop",
 					"title": "Desktop app",
 					"icon": "monitor"

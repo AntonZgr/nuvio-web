@@ -434,6 +434,16 @@ export class UserDataStore {
 		}
 	}
 
+	/** Accounts with an outbox entry due now: who a background pass must visit. */
+	usersWithDueOutbox(): string[] {
+		return this.#db()
+			.query<{ user_id: string }, [number]>(
+				"SELECT DISTINCT user_id FROM userdata_outbox WHERE next_attempt_at <= ?",
+			)
+			.all(this.now())
+			.map((row) => row.user_id);
+	}
+
 	/** Outbox entries due for a push attempt, oldest write first. */
 	dueOutbox(userId: string, profileId: number, limit = 500): OutboxEntry[] {
 		return this.#db()

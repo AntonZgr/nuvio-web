@@ -107,6 +107,28 @@ export class NuvioSync implements DisposableService {
 		);
 	}
 
+	/**
+	 * A pass started by the platform rather than a timer (the Cloudflare
+	 * Durable Object's alarm, which may wake a fresh isolate that has seen no
+	 * request yet): anyone with an outbox still due joins the schedule first.
+	 */
+	async backgroundTick(): Promise<void> {
+		const now = this.#now();
+		for (const userId of this.store.usersWithDueOutbox()) {
+			if (!this.#lastSeen.has(userId)) {
+				this.#lastSeen.set(userId, now);
+			}
+		}
+		await this.tick();
+	}
+
+	/** Whether another background pass has anything to do. */
+	hasWork(): boolean {
+		return (
+			this.#lastSeen.size > 0 || this.store.usersWithDueOutbox().length > 0
+		);
+	}
+
 	/** Pull then push every imported profile of this user. Single-flight per user; never throws. */
 	syncUser(userId: string): Promise<void> {
 		const running = this.#running.get(userId);

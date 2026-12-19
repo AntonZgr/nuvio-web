@@ -12,5 +12,7 @@
 		"./playwright.config.ts",
 		"./playwright.ios.config.ts"
 	],
-	"exclude": ["src/service-worker"]
+	// The Cloudflare build's swaps are checked by cloudflare/tsconfig.json,
+	// against the Workers types instead of Bun's.
+	"exclude": ["src/service-worker", "src/**/*.cloudflare.ts"]
 }

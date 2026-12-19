@@ -9,6 +9,11 @@ import type { RequestHandler } from "./$types";
  */
 export const GET: RequestHandler = () =>
 	json(
-		{ status: "ok", uptime: Math.round(process.uptime()) },
+		{
+			status: "ok",
+			// Not every runtime has it (a Cloudflare Worker may not).
+			uptime:
+				typeof process.uptime === "function" ? Math.round(process.uptime()) : 0,
+		},
 		{ headers: { "cache-control": "no-store" } },
 	);

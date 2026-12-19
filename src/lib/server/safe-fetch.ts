@@ -1,8 +1,8 @@
-import { lookup } from "node:dns/promises";
-import http, { type IncomingMessage } from "node:http";
-import https from "node:https";
-import { isIP, type LookupFunction } from "node:net";
-import { Readable } from "node:stream";
+import type { IncomingMessage } from "node:http";
+import type { LookupFunction } from "node:net";
+// The sockets and resolver this module drives; `net.cloudflare.ts` replaces
+// them in the Cloudflare build, where a Worker has neither.
+import { http, https, isIP, lookup, platformFetch, Readable } from "./net.ts";
 
 // Ceiling on one name resolution, whatever the caller's own signal says: a
 // resolver that never answers must not hold a request (or a load) forever.
@@ -127,7 +127,12 @@ async function resolvePublic(
 	const bare = host.replace(/^\[|\]$/g, "");
 	const kind = isIP(bare);
 	let answers: Resolved[] = [{ address: bare, family: kind }];
-	if (!kind) {
+	if (!(kind || lookup)) {
+		// No resolver on this platform (Cloudflare Workers): the platform
+		// itself keeps a Worker off loopback and private addresses.
+		return [];
+	}
+	if (!kind && lookup) {
 		const deadline = AbortSignal.timeout(DNS_TIMEOUT_MS);
 		answers = await raceAbort(
 			lookup(bare, { all: true }),
@@ -185,6 +190,19 @@ function toResponse(response: IncomingMessage, method: string): Response {
 	});
 }
 
+/** Where the platform owns the socket (`net.cloudflare.ts`): only a literal can be checked. */
+function viaPlatform(
+	send: NonNullable<typeof platformFetch>,
+	url: URL,
+	init: RequestInit,
+): Promise<Response> {
+	const literal = url.hostname.replace(/^\[|\]$/g, "");
+	if (isIP(literal) && isBlockedAddress(literal)) {
+		throw new Error("URL resolves to a disallowed address");
+	}
+	return send(url, init);
+}
+
 /**
  * A `fetch` that can only connect to an allowed address. The check runs inside
  * the socket's `lookup`, i.e. on the very answer the connection then uses, so
@@ -202,6 +220,9 @@ export const pinnedFetch = (async (
 	init: RequestInit = {},
 ): Promise<Response> => {
 	const url = new URL(input instanceof Request ? input.url : input);
+	if (platformFetch) {
+		return await viaPlatform(platformFetch, url, init);
+	}
 	const transport =
 		url.protocol === "https:" ? https : url.protocol === "http:" ? http : null;
 	if (!transport) {

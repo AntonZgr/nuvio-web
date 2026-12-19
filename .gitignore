@@ -44,3 +44,6 @@ screens/
 
 # paraglide plugin download cache
 project.inlang/cache/
+
+# Cloudflare build output
+/build-cloudflare

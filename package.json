@@ -9,6 +9,11 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"start": "./build/server",
+		"build:cloudflare": "NUVIO_TARGET=cloudflare vite build",
+		"deploy:cloudflare": "bun run build:cloudflare && wrangler deploy",
+		"dev:cloudflare": "bun run build:cloudflare && wrangler dev --var ACCESS_DISABLED:true",
+		"check:cloudflare": "tsc -p cloudflare/tsconfig.json",
+		"test:unit:cloudflare": "NUVIO_SQLITE_SHIM=1 vitest run",
 		"preview": "vite preview",
 		"prepare": "prek install --allow-missing-config || true; bun run i18n || echo ''; svelte-kit sync || echo ''; (cd desktop && electrobun prepare)",
 		"sync": "bun run i18n && (svelte-kit sync || echo '')",
@@ -34,12 +39,14 @@
 	"devDependencies": {
 		"@axe-core/playwright": "4.14.1",
 		"@biomejs/biome": "2.6.10",
+		"@cloudflare/workers-types": "5.20261217.1",
 		"@inlang/paraglide-js": "3.5.0",
 		"@internationalized/date": "3.12.4",
 		"@j178/prek": "0.6.1",
 		"@lucide/svelte": "1.94.0",
 		"@playwright/test": "1.66.1",
 		"@sveltejs/adapter-bun": "1.0.3",
+		"@sveltejs/adapter-cloudflare": "10.0.1",
 		"@sveltejs/kit": "3.5.1",
 		"@sveltejs/vite-plugin-svelte": "7.3.3",
 		"@tailwindcss/forms": "0.5.11",
@@ -71,7 +78,8 @@
 		"vaul-svelte": "1.0.0-next.7",
 		"vite": "8.4.2",
 		"vitest": "5.1.2",
-		"webdriverio": "10.2.0"
+		"webdriverio": "10.2.0",
+		"wrangler": "4.176.0"
 	},
 	"dependencies": {
 		"@mediabunny/ac3": "1.66.8",

@@ -1,10 +1,31 @@
+import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vitest/config";
+
+// `NUVIO_SQLITE_SHIM=1`: every database test runs on the Cloudflare build's
+// `bun:sqlite` stand-in instead (cloudflare/runtime/sqlite.harness.ts).
+const sqliteShim = process.env.NUVIO_SQLITE_SHIM === "1";
 
 // Scoped to the framework-agnostic units (sync reconcile, addon registry
 // helpers, stream formatting) plus the server / remote-function layer.
 // Svelte component / SvelteKit integration testing stays in Playwright (e2e/).
 export default defineConfig({
+	resolve: sqliteShim
+		? {
+				alias: [
+					{
+						find: /^bun:sqlite$/,
+						replacement: fileURLToPath(
+							new URL(
+								"./cloudflare/runtime/sqlite.harness.ts",
+								import.meta.url,
+							),
+						),
+					},
+				],
+			}
+		: undefined,
 	test: {
 		projects: [
 			{
@@ -15,6 +36,7 @@ export default defineConfig({
 						"src/**/*.{test,spec}.ts",
 						"scripts/**/*.{test,spec}.ts",
 						"desktop/src/**/*.test.ts",
+						"cloudflare/**/*.test.ts",
 					],
 					exclude: ["src/**/*.svelte.test.ts"],
 					environment: "node",

@@ -1,5 +1,4 @@
 import type { Database } from "bun:sqlite";
-import nodemailer from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import type {
 	MailFailure,
@@ -13,6 +12,9 @@ import { SecretBox } from "#lib/server/secret-box.js";
 import { serviceToken } from "./container.ts";
 import type { DatabaseService } from "./database.service.ts";
 import type { Logger } from "./logger.service.ts";
+// nodemailer on Bun; a small SMTP client over `cloudflare:sockets` in the
+// Cloudflare build (`smtp-transport.cloudflare.ts`).
+import { createSmtpTransport } from "./smtp-transport.ts";
 
 // The full service, for the admin page; everything else asks for MAILER.
 export const MAILER_SERVICE = serviceToken<MailerService>("MailerService");
@@ -33,9 +35,6 @@ export type SmtpTransportFactory = (options: SMTPTransport.Options) => {
 		html: string;
 	}) => Promise<unknown>;
 };
-
-const createSmtpTransport: SmtpTransportFactory = (options) =>
-	nodemailer.createTransport(options);
 
 function failureCode(error: unknown): MailFailure {
 	const code = (error as { code?: string } | null)?.code;

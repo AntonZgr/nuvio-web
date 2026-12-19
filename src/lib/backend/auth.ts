@@ -32,6 +32,8 @@ import {
 	signAccessToken,
 	verifyAccessToken,
 } from "./jwt.ts";
+// Bun.password on Bun; PBKDF2 over WebCrypto in the Cloudflare build.
+import { passwords } from "./passwords.ts";
 import { isoTime } from "./store.ts";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -172,7 +174,7 @@ function userView(user: BackendUser) {
 }
 
 function hashPassword(password: string): Promise<string> {
-	return globalThis.Bun.password.hash(password);
+	return passwords.hash(password);
 }
 
 /** The GoTrue half of the built-in backend: `auth/v1`, and who a bearer token is. */
@@ -378,7 +380,7 @@ export class BackendAuth {
 		}
 		const user = this.accounts.userByEmail(email);
 		this.#dummyHash ??= hashPassword("built-in backend timing filler");
-		const valid = await globalThis.Bun.password.verify(
+		const valid = await passwords.verify(
 			password,
 			user?.password_hash ?? (await this.#dummyHash),
 		);
@@ -590,7 +592,7 @@ export class BackendAuth {
 				`Password should be at least ${MIN_PASSWORD_LENGTH} characters.`,
 			);
 		}
-		if (await globalThis.Bun.password.verify(password, user.password_hash)) {
+		if (await passwords.verify(password, user.password_hash)) {
 			return authError(
 				422,
 				"same_password",
@@ -629,12 +631,7 @@ export class BackendAuth {
 		if (!user) {
 			return userNotFound();
 		}
-		if (
-			!(await globalThis.Bun.password.verify(
-				parsed.output.password,
-				user.password_hash,
-			))
-		) {
+		if (!(await passwords.verify(parsed.output.password, user.password_hash))) {
 			return authError(400, "invalid_credentials", "Invalid login credentials");
 		}
 		this.policy.db().transaction(() => {

@@ -113,6 +113,9 @@ The docker image is available
 [at Docker Hub](https://hub.docker.com/r/zedensix/nuvio-web), for `linux/amd64`
 and `linux/arm64`.
 
+It also runs on Cloudflare Workers, in a Durable Object behind Cloudflare
+Access, with no server of your own: see [Cloudflare](docs/cloudflare.md).
+
 ### Docker run
 
 ```bash
