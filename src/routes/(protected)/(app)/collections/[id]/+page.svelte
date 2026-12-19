@@ -19,6 +19,7 @@
 	import MediaGrid from "#lib/components/media/grid.svelte";
 	import MediaRow from "#lib/components/media/row.svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
+	import { captureScrollY, restoreScrollY } from "#lib/core/scroll.js";
 	import { streamed } from "#lib/core/stream.svelte.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { m } from "#lib/i18n/index.js";
@@ -30,6 +31,7 @@
 	import { cn } from "#lib/utils.js";
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
+	import type { Snapshot } from "./$types";
 	import FolderDialog from "./folder-dialog.svelte";
 	import FolderTile from "./folder-tile.svelte";
 
@@ -49,9 +51,21 @@
 		() => data.collections,
 		[] as Collection[],
 	);
+	let restoredContents = $state<Awaited<typeof data.contents> | null>(null);
+	let restoredCollections = $state<Collection[] | null>(null);
+	const effectiveCollections = $derived(
+		allCollectionsStream.ready
+			? allCollectionsStream.current
+			: (restoredCollections ?? allCollectionsStream.current),
+	);
+	const effectiveContents = $derived(
+		contentsStream.ready
+			? contentsStream.current
+			: (restoredContents ?? contentsStream.current),
+	);
 	// Edits are built from, and shown as, the list just saved: see
 	// `CollectionsEditor` for why the load's pull is not enough.
-	const editor = new CollectionsEditor(() => allCollectionsStream.current);
+	const editor = new CollectionsEditor(() => effectiveCollections);
 	const allCollections = $derived(editor.current);
 	const collection = $derived(
 		allCollections.find((entry) => entry.id === data.id) ?? null,
@@ -68,7 +82,9 @@
 			contentsLoadedOnce = true;
 		}
 	});
-	const contentsLoading = $derived(Boolean(collection) && !contentsLoadedOnce);
+	const contentsLoading = $derived(
+		Boolean(collection) && !contentsLoadedOnce && restoredContents === null,
+	);
 
 	$effect(() => {
 		pageTitle.set(collection?.title ?? m.collection_fallback_title());
@@ -84,7 +100,7 @@
 			...folder,
 			metas:
 				editedTitles[folder.id] ??
-				contentsStream.current.find((entry) => entry.id === folder.id)?.metas ??
+				effectiveContents.find((entry) => entry.id === folder.id)?.metas ??
 				[],
 		})),
 	);
@@ -129,10 +145,48 @@
 	// -1 = the aggregated "All" tab, 0+ = a folder index.
 	let activeTab = $state(-1);
 	$effect(() => {
-		if (activeTab >= folders.length) {
+		if (folders.length > 0 && activeTab >= folders.length) {
 			activeTab = folders.length > 1 ? -1 : 0;
 		}
 	});
+
+	interface CollectionSnapshot {
+		id: string;
+		activeTab: number;
+		contents: Awaited<typeof data.contents>;
+		collections: Collection[];
+		scrollY: number;
+	}
+
+	export const snapshot: Snapshot<CollectionSnapshot> = {
+		capture: () => ({
+			id: data.id,
+			activeTab,
+			contents: effectiveContents,
+			collections: effectiveCollections,
+			scrollY: captureScrollY(),
+		}),
+		restore: (saved) => {
+			if (saved?.id !== data.id) {
+				return;
+			}
+			restoredCollections = saved.collections;
+			restoredContents = saved.contents;
+			activeTab = saved.activeTab;
+			restoreScrollY(saved.scrollY);
+		},
+	};
+
+	function folderSeeAllHref(folder: CollectionFolder): string | undefined {
+		const sources = folder.catalogSources ?? [];
+		if (sources.length !== 1) {
+			return undefined;
+		}
+		const src = sources[0];
+		return resolve(
+			`discover?c=${encodeURIComponent(`${src.addonId}|${src.type}|${src.catalogId}`)}`,
+		);
+	}
 
 	let dialogOpen = $state(false);
 	// The folder in the dialog, by id; `null` while adding one. An id rather
@@ -324,17 +378,21 @@
               title={heading}
               titleHidden={folder.hideTitle}
               items={folder.metas}
+              href={folderSeeAllHref(folder)}
               preload="tap"
-            />
-            <button
-              type="button"
-              aria-label={m.collection_edit_folder_named({ title: folder.title })}
-              title={m.collection_edit_folder()}
-              onclick={() => openEdit(folder)}
-              class="absolute top-0 right-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition group-hover/folder:opacity-100 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100"
             >
-              <PencilIcon class="size-4" />
-            </button>
+              {#snippet headerAction()}
+                <button
+                  type="button"
+                  aria-label={m.collection_edit_folder_named({ title: folder.title })}
+                  title={m.collection_edit_folder()}
+                  onclick={() => openEdit(folder)}
+                  class="rounded-md p-1.5 text-muted-foreground opacity-0 transition group-hover/folder:opacity-100 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100"
+                >
+                  <PencilIcon class="size-4" />
+                </button>
+              {/snippet}
+            </MediaRow>
           </section>
         {/each}
       </div>

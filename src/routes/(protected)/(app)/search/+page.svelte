@@ -12,14 +12,20 @@
 	import TvIcon from "@lucide/svelte/icons/tv";
 	import XIcon from "@lucide/svelte/icons/x";
 	import { untrack } from "svelte";
+	import type { HomeRow } from "#lib/addons/catalog-queries.js";
 	import QueryError from "#lib/components/feedback/query-error.svelte";
 	import ChoiceList from "#lib/components/layout/choice-list.svelte";
 	import FilterDrawer from "#lib/components/layout/filter-drawer.svelte";
 	import MediaGrid from "#lib/components/media/grid.svelte";
 	import MediaRow from "#lib/components/media/row.svelte";
 	import { Input } from "#lib/components/ui/input/index.js";
+	import { captureScrollY, restoreScrollY } from "#lib/core/scroll.js";
 	import { streamed } from "#lib/core/stream.svelte.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
+	import {
+		readDiscoverCache,
+		writeDiscoverBrowseCache,
+	} from "#lib/discover/discover-cache.js";
 	import { m } from "#lib/i18n/index.js";
 	import {
 		activeSearchFilters,
@@ -34,6 +40,7 @@
 	import { genreIcon } from "#lib/search/genre-icons.js";
 	import { searchHistory } from "#lib/search/search-history.svelte.js";
 	import { catalogTitles } from "#lib/settings/home-layout.js";
+	import { syncOwner } from "#lib/sync/types.js";
 	import { cn } from "#lib/utils.js";
 	import { browser } from "$app/env";
 	import {
@@ -44,6 +51,7 @@
 	} from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
+	import type { Snapshot } from "./$types";
 
 	let { data } = $props();
 
@@ -53,7 +61,7 @@
 	let searchInput = $state<HTMLInputElement | null>(null);
 	$effect(() => {
 		if (browser && !window.matchMedia("(pointer: coarse)").matches) {
-			searchInput?.focus();
+			searchInput?.focus({ preventScroll: true });
 		}
 	});
 
@@ -140,6 +148,20 @@
 		}
 	});
 
+	const owner = $derived(
+		data.accountKey && data.profile
+			? syncOwner(data.accountKey, data.profile.profile_index)
+			: null,
+	);
+	let cachedBrowse = $state<HomeRow[] | null>(null);
+	$effect(() => {
+		cachedBrowse = owner ? (readDiscoverCache(owner)?.browse ?? null) : null;
+	});
+
+	let restoredTerm = $state<string | null>(null);
+	let restoredBrowse = $state<HomeRow[] | null>(null);
+	let restoredResults = $state<Awaited<typeof data.results>>(null);
+
 	// Results are resolved by the load from `?q=` and streamed down with the
 	// page, so they don't wait on hydration plus a round trip. `null` once
 	// ready means the addons couldn't be reached (as opposed to no matches).
@@ -147,8 +169,19 @@
 		() => data.results ?? undefined,
 		null as Awaited<typeof data.results>,
 	);
-	const results = $derived(resultsStream.current);
-	const resultsLoading = $derived(Boolean(term) && !resultsStream.ready);
+	const results = $derived(
+		resultsStream.ready
+			? resultsStream.current
+			: restoredTerm === term
+				? restoredResults
+				: null,
+	);
+	const hasRestoredSearch = $derived(
+		restoredTerm === term && restoredResults !== null,
+	);
+	const resultsLoading = $derived(
+		Boolean(term) && !(resultsStream.ready || hasRestoredSearch),
+	);
 	const resultsFailed = $derived(
 		Boolean(term) && resultsStream.ready && results === null,
 	);
@@ -183,8 +216,20 @@
 		() => data.browseRows,
 		[] as Awaited<typeof data.browseRows>,
 	);
+	const rawBrowseRows = $derived(
+		browseStream.ready
+			? browseStream.current
+			: (restoredBrowse ?? cachedBrowse ?? browseStream.current),
+	);
+	$effect(() => {
+		if (owner && browseStream.ready && browseStream.current.length > 0) {
+			const nextOwner = owner;
+			const nextBrowse = $state.snapshot(browseStream.current);
+			untrack(() => writeDiscoverBrowseCache(nextOwner, nextBrowse));
+		}
+	});
 	const browseRows = $derived(
-		browseStream.current
+		rawBrowseRows
 			.slice(0, 8)
 			.filter((row) => filters.type === "all" || row.type === filters.type)
 			.map((row) => ({
@@ -198,9 +243,36 @@
 	const genres = $derived(
 		genresOf([
 			...(results?.metas ?? []),
-			...browseStream.current.slice(0, 8).flatMap((row) => row.metas),
+			...rawBrowseRows.slice(0, 8).flatMap((row) => row.metas),
 		]),
 	);
+
+	interface SearchSnapshot {
+		term: string;
+		browse: HomeRow[];
+		results: Awaited<typeof data.results>;
+		scrollY: number;
+	}
+
+	export const snapshot: Snapshot<SearchSnapshot> = {
+		capture: () => ({
+			term,
+			browse: $state.snapshot(rawBrowseRows),
+			results: $state.snapshot(results),
+			scrollY: captureScrollY(),
+		}),
+		restore: (saved) => {
+			if (!saved) {
+				return;
+			}
+			restoredBrowse = saved.browse ?? null;
+			if (saved.term === term) {
+				restoredTerm = saved.term;
+				restoredResults = saved.results ?? null;
+			}
+			restoreScrollY(saved.scrollY);
+		},
+	};
 	const filterGroups = $derived([
 		{
 			key: "type",
@@ -274,7 +346,9 @@
 			})),
 		},
 	]);
-	const browseLoading = $derived(!browseStream.ready);
+	const browseLoading = $derived(
+		!browseStream.ready && restoredBrowse === null && cachedBrowse === null,
+	);
 </script>
 
 {#snippet discoverRows()}

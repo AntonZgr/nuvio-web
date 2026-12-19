@@ -4,6 +4,7 @@
 	import LayoutGridIcon from "@lucide/svelte/icons/layout-grid";
 	import ShapesIcon from "@lucide/svelte/icons/shapes";
 	import TvIcon from "@lucide/svelte/icons/tv";
+	import { untrack } from "svelte";
 	import { browseCatalog } from "#lib/addons/addons.remote.js";
 	import type { MetaPreview } from "#lib/addons/index.js";
 	import EmptyState from "#lib/components/feedback/empty-state.svelte";
@@ -12,26 +13,57 @@
 	import FilterDrawer from "#lib/components/layout/filter-drawer.svelte";
 	import MediaGrid from "#lib/components/media/grid.svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
+	import { captureScrollY, restoreScrollY } from "#lib/core/scroll.js";
 	import { streamed } from "#lib/core/stream.svelte.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
+	import {
+		type CachedDiscoverCatalog,
+		type CachedDiscoverData,
+		readDiscoverCache,
+		writeDiscoverCatalogsCache,
+		writeDiscoverPageCache,
+	} from "#lib/discover/discover-cache.js";
 	import { m } from "#lib/i18n/index.js";
 	import { genreIcon } from "#lib/search/genre-icons.js";
+	import { syncOwner } from "#lib/sync/types.js";
 	import { goto, invalidateAll } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { navigating, page } from "$app/state";
+	import type { Snapshot } from "./$types";
 
 	pageTitle.set(m.nav_discover());
 
 	let { data } = $props();
 
 	// The catalog list streams in from the load (unawaited) so nav isn't blocked;
-	// `selectedKey` / `genre` are read straight off the URL.
+	// `selectedKey` / `genre` are read straight off the URL. Snapshot + client
+	// cache keep catalogs and previously loaded pages mounted across Back nav so
+	// skeletons never collapse scroll height before restoreScrollY runs.
+	const owner = $derived(
+		data.accountKey && data.profile
+			? syncOwner(data.accountKey, data.profile.profile_index)
+			: null,
+	);
+	let cached = $state<CachedDiscoverData | null>(null);
+	$effect(() => {
+		cached = owner ? readDiscoverCache(owner) : null;
+	});
+
 	const catalogsStream = streamed(
 		() => data.catalogs,
 		[] as Awaited<typeof data.catalogs>,
 	);
-	const catalogs = $derived(catalogsStream.current);
-	const catalogsReady = $derived(catalogsStream.ready);
+	let restoredCatalogs = $state<CachedDiscoverCatalog[] | null>(null);
+	const catalogs = $derived(
+		catalogsStream.ready
+			? catalogsStream.current
+			: (restoredCatalogs ?? cached?.catalogs ?? catalogsStream.current),
+	);
+	const catalogsReady = $derived(
+		catalogsStream.ready ||
+			restoredCatalogs !== null ||
+			(cached?.catalogs?.length ?? 0) > 0,
+	);
 	const selectedKey = $derived(data.selectedKey ?? null);
 	const genre = $derived(data.genre ?? "");
 
@@ -147,32 +179,114 @@
 	// client round trip that can only start once the catalog list has landed
 	// and the selection has been derived here. `null` once ready means the
 	// catalog couldn't be read : the retry state below covers it.
+	const filterKey = $derived(`${selectedKey ?? ""}|${genre}`);
+	const cachedPage = $derived(cached?.pages?.[filterKey] ?? null);
+
 	const firstPageStream = streamed(
 		() => data.firstPage,
 		null as Awaited<typeof data.firstPage>,
 	);
 	const firstPage = $derived(firstPageStream.current);
-	const loadingFirst = $derived(!firstPageStream.ready);
-	const firstPageFailed = $derived(firstPageStream.ready && firstPage === null);
+	let restoredFirstPage = $state<MetaPreview[] | null>(null);
+	const baseMetas = $derived(
+		firstPage?.metas ?? restoredFirstPage ?? cachedPage?.firstPageMetas ?? [],
+	);
+	const loadingFirst = $derived(
+		!firstPageStream.ready && restoredFirstPage === null && cachedPage === null,
+	);
+	const firstPageFailed = $derived(
+		firstPageStream.ready &&
+			firstPage === null &&
+			restoredFirstPage === null &&
+			cachedPage === null,
+	);
 
 	let more = $state<MetaPreview[]>([]);
 	let loadingMore = $state(false);
 	let exhausted = $state(false);
 
-	// reset appended pages whenever the catalog / genre changes
+	// Reset appended pages only when the active catalog / genre actually changes,
+	// hydrating from the device cache when returning to a recently viewed slice.
+	let activeFilterKey = $state(
+		untrack(() => `${data.selectedKey ?? ""}|${data.genre ?? ""}`),
+	);
 	$effect(() => {
-		void selectedKey;
-		void genre;
-		more = [];
-		exhausted = false;
+		if (filterKey !== activeFilterKey) {
+			activeFilterKey = filterKey;
+			restoredFirstPage = null;
+			const nextOwner = owner;
+			const pageCache = nextOwner
+				? untrack(
+						() => readDiscoverCache(nextOwner)?.pages?.[filterKey] ?? null,
+					)
+				: null;
+			more = pageCache?.more ?? [];
+			exhausted = pageCache?.exhausted ?? false;
+		}
 	});
+
+	// Keep the device cache synced once fresh server streams arrive.
+	$effect(() => {
+		if (owner && catalogsStream.ready && catalogsStream.current.length > 0) {
+			const nextCatalogs = $state.snapshot(catalogsStream.current);
+			const nextOwner = owner;
+			untrack(() => writeDiscoverCatalogsCache(nextOwner, nextCatalogs));
+		}
+	});
+	$effect(() => {
+		if (owner && firstPageStream.ready && firstPage !== null) {
+			const nextOwner = owner;
+			const key = filterKey;
+			const first = $state.snapshot(firstPage.metas);
+			const extra = $state.snapshot(more);
+			const done = exhausted;
+			untrack(() =>
+				writeDiscoverPageCache(nextOwner, key, {
+					firstPageMetas: first,
+					more: extra,
+					exhausted: done,
+				}),
+			);
+		}
+	});
+
+	interface DiscoverSnapshot {
+		key: string;
+		catalogs: CachedDiscoverCatalog[];
+		firstPageMetas: MetaPreview[];
+		more: MetaPreview[];
+		exhausted: boolean;
+		scrollY: number;
+	}
+
+	export const snapshot: Snapshot<DiscoverSnapshot> = {
+		capture: () => ({
+			key: filterKey,
+			catalogs: $state.snapshot(catalogs),
+			firstPageMetas: $state.snapshot(baseMetas),
+			more: $state.snapshot(more),
+			exhausted,
+			scrollY: captureScrollY(),
+		}),
+		restore: (saved) => {
+			if (saved?.key !== filterKey) {
+				return;
+			}
+			activeFilterKey = saved.key;
+			restoredCatalogs = saved.catalogs ?? null;
+			restoredFirstPage = saved.firstPageMetas;
+			more = saved.more;
+			exhausted = saved.exhausted;
+			restoreScrollY(saved.scrollY);
+		},
+	};
 
 	// Pages overlap when the catalog shifts between requests : a title seen on
 	// page one comes back on page two, and the grid's keyed `{#each}` throws on
 	// the repeat. `skip` still counts what the addon sent, not what we kept.
 	const items = $derived.by(() => {
 		const seen = new Set<string>();
-		return [...(firstPage?.metas ?? []), ...more].filter((meta) => {
+		return [...baseMetas, ...more].filter((meta) => {
 			const key = `${meta.type}:${meta.id}`;
 			if (seen.has(key)) {
 				return false;
@@ -193,7 +307,7 @@
 				type: selected.type,
 				id: selected.id,
 				genre: genre || undefined,
-				skip: (firstPage?.metas.length ?? 0) + more.length,
+				skip: baseMetas.length + more.length,
 			});
 			if (next.metas.length === 0) {
 				exhausted = true;
@@ -288,7 +402,7 @@
     {:else}
       <MediaGrid {items} loading={loadingMore} skeletonCount={6} />
 
-      {#if !exhausted && (firstPage?.metas.length ?? 0) > 0}
+      {#if !exhausted && baseMetas.length > 0}
         <div class="flex justify-center pt-2">
           <Button variant="outline" disabled={loadingMore} onclick={loadMore}>
             {loadingMore ? m.common_loading() : m.discover_load_more()}
