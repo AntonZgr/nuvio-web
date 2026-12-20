@@ -28,7 +28,7 @@
 		externalPlayerHandoff,
 		prefersExternal,
 	} from "#lib/player/external-player.js";
-	import { createImmersiveHandoff } from "#lib/player/state/mobile.svelte.js";
+	import { createEpisodeHandoff } from "#lib/player/state/episode-handoff.svelte.js";
 	import { createMpvFallback } from "#lib/player/state/mpv-fallback.svelte.js";
 	import { saveUiSettings } from "#lib/settings/settings.remote.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
@@ -156,11 +156,10 @@
 			: {},
 	);
 
-	const immersive = createImmersiveHandoff(); // Next keeps fullscreen + PiP
 	function playVideo(videoId: string) {
 		episodesOpen = false;
 		bingeFrom = null;
-		goToEpisode(videoId);
+		hold.go(resolve(`player/series/${encodeURIComponent(videoId)}`));
 	}
 
 	// A finished download of this video plays from disk, whatever was picked.
@@ -299,6 +298,12 @@
 				: loadedStreams.ready && loadedStreams.current === null),
 	);
 	const resolving = $derived(!(handed || streams || streamsError));
+	// Next episode: same <video> (Android's PiP) until its stream resolves.
+	const hold = createEpisodeHandoff({
+		id: () => id,
+		playable: () => playableSrc,
+		loading: () => resolving || (!active && Boolean(streams?.length)),
+	});
 
 	function retryStreams() {
 		if (streamsQuery) {
@@ -478,11 +483,6 @@
 		};
 	}
 
-	function goToEpisode(videoId: string) {
-		immersive.advance();
-		void goto(resolve(`player/series/${encodeURIComponent(videoId)}`));
-	}
-
 	// Detail page keys on the base content id, not an episode's `video_id`.
 	const detailHref = $derived(
 		resolve(
@@ -523,7 +523,7 @@
 		cancelUpNext();
 		if (target) {
 			bingeFrom = selection;
-			goToEpisode(target.videoId);
+			hold.go(resolve(`player/series/${encodeURIComponent(target.videoId)}`));
 		}
 	}
 
@@ -692,7 +692,7 @@
 >
   <h1 class="sr-only">{context.heading}</h1>
 
-  {#if (!playableSrc || mpv.pending) && !mpv.shown?.embedded}
+  {#if (!hold.src || mpv.pending) && !mpv.shown?.embedded}
     <button
       type="button"
       onclick={goBack}
@@ -702,7 +702,7 @@
     </button>
   {/if}
 
-  {#if (!playableSrc || mpv.shown) && !mpv.shown?.embedded && (context.background ?? context.poster)}
+  {#if (!hold.src || mpv.shown) && !mpv.shown?.embedded && (context.background ?? context.poster)}
     <img
       src={context.background ?? context.poster}
       alt=""
@@ -742,7 +742,7 @@
       genres={context.genres}
       label={m.player_loading_stream()}
     />
-  {:else if playableSrc}
+  {:else if hold.src}
     {#if endOfShow}
       <PlayerEndPanel
         heading={context.heading}
@@ -755,9 +755,11 @@
       />
     {/if}
 
-    {#key `${playableSrc}:${replayNonce}`}
+    <!-- Same <video> across sources: only "Watch again" remounts it. -->
+    {#key replayNonce}
       <VideoPlayer
-        src={playableSrc}
+        src={hold.src}
+        pending={hold.pending}
         fill
         drawerOpen={Boolean(sourcesPanel.target) || episodesOpen || partyOpen}
         poster={context.background ?? context.poster}
@@ -800,7 +802,7 @@
         introEnd={segments?.intro?.end ?? null}
         outroStart={segments?.credits?.start ?? null}
         minimized={endOfShow}
-        keepImmersive={immersive.keep}
+        keepImmersive={hold.keepImmersive}
         onRestore={backToVideo}
         onProgress={progressReporter()}
         onEnded={() => reachedEnd(true)}

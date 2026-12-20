@@ -83,6 +83,12 @@ export interface VideoPlayerProps {
 	/** Shrink to a corner PiP (the page's end-of-show takeover). */
 	minimized?: boolean;
 	/**
+	 * The next episode's stream is still resolving: the player keeps the
+	 * previous source on its `<video>`, paused under the spinner, so the
+	 * element (and Android's picture-in-picture with it) survives the swap.
+	 */
+	pending?: boolean;
+	/**
 	 * Read on unmount: true when the next episode's player takes over, so
 	 * fullscreen (and Android's picture-in-picture with it) stands.
 	 */

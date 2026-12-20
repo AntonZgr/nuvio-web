@@ -171,6 +171,14 @@ export function createVolumeBoost(deps: {
 		get pending() {
 			return pending;
 		},
+		/**
+		 * A graph was ever routed from this element. Web Audio never lets an
+		 * element go once it has a source node : a new source needs a new
+		 * `<video>`, or a cross-origin one without CORS plays silent.
+		 */
+		get attached() {
+			return graph !== null;
+		},
 		/** From a user gesture. False when the host won't allow it. */
 		async set(next: number): Promise<boolean> {
 			const video = deps.video();
@@ -213,11 +221,12 @@ export function createVolumeBoost(deps: {
 			window.addEventListener("pointerdown", retry, true);
 			window.addEventListener("keydown", retry, true);
 		},
-		/** The player unmounts : let the audio context go. */
+		/** The player unmounts, or the element is replaced : let the audio context go. */
 		dispose() {
 			disarm?.();
 			void graph?.context.close().catch(() => undefined);
 			graph = null;
+			level = 1;
 		},
 	};
 }

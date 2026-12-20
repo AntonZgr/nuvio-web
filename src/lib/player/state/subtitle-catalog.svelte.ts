@@ -17,6 +17,18 @@ interface EmbeddedTrack {
 // Text tracks the stream carries itself (HLS renditions, a file's own, the remux path's), keyed per TextTrack.
 function createEmbeddedTracks(video: () => HTMLVideoElement | null) {
 	const embeddedKeys = new WeakMap<TextTrack, string>();
+	// A previous source's tracks: the `<video>` is kept across sources, and a
+	// track made with `addTextTrack` can never be removed from it. One picked
+	// up again (hls.js reuses a track by label) is live once it's enabled.
+	const retired = new WeakSet<TextTrack>();
+	let resync: (() => void) | null = null;
+	const ownTracks = (element: HTMLVideoElement) =>
+		new Set(
+			Array.from(
+				element.querySelectorAll<HTMLTrackElement>("track[data-addon]"),
+				(node) => node.track,
+			),
+		);
 	let embeddedCount = 0;
 	let embedded = $state.raw<EmbeddedTrack[]>([]);
 
@@ -49,22 +61,26 @@ function createEmbeddedTracks(video: () => HTMLVideoElement | null) {
 		}
 		const list = element.textTracks;
 		const sync = () => {
-			const ours = new Set(
-				Array.from(
-					element.querySelectorAll<HTMLTrackElement>("track[data-addon]"),
-					(node) => node.track,
-				),
-			);
+			const ours = ownTracks(element);
 			embedded = Array.from(list)
-				.filter((track) => isSubtitleKind(track) && !ours.has(track))
+				.filter(
+					(track) =>
+						isSubtitleKind(track) &&
+						!ours.has(track) &&
+						!(retired.has(track) && track.mode === "disabled"),
+				)
 				.map(embeddedEntry);
 		};
 		sync();
+		resync = sync;
 		list.addEventListener("addtrack", sync);
 		list.addEventListener("removetrack", sync);
+		list.addEventListener("change", sync);
 		return () => {
 			list.removeEventListener("addtrack", sync);
 			list.removeEventListener("removetrack", sync);
+			list.removeEventListener("change", sync);
+			resync = null;
 			embedded = [];
 		};
 	});
@@ -72,6 +88,21 @@ function createEmbeddedTracks(video: () => HTMLVideoElement | null) {
 	return {
 		get list() {
 			return embedded;
+		},
+		/** A new source: what the element carries so far belongs to the last one. */
+		retire() {
+			const element = video();
+			if (!element) {
+				return;
+			}
+			const ours = ownTracks(element);
+			for (const track of Array.from(element.textTracks)) {
+				if (isSubtitleKind(track) && !ours.has(track)) {
+					retired.add(track);
+					track.mode = "disabled";
+				}
+			}
+			resync?.();
 		},
 		keyOf: (track: TextTrack) => embeddedKeys.get(track) ?? null,
 	};
@@ -144,6 +175,7 @@ export function createSubtitleCatalog(deps: {
 				: subs.resolve(key),
 		textTrack,
 		keyOf,
+		retireEmbedded: embedded.retire,
 	};
 }
 

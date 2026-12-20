@@ -23,21 +23,24 @@ export function createPlaybackDiagnostics(deps: {
 	audioPreference: () => AudioPreference;
 	/** Swaps the source to the in-browser fix : see `media.fix`. */
 	tryFix: (reason: "probe" | "silent") => Promise<boolean>;
-	onProgress: (position: number, duration: number) => void;
+	onProgress: () => ((position: number, duration: number) => void) | undefined;
 }) {
+	// Before the media: its flush on a source change must run while the
+	// outgoing source is still attached.
+	const progress = createProgressReporter({
+		video: deps.video,
+		src: deps.src,
+		duration: () => deps.transport.duration,
+		currentTime: () => deps.transport.currentTime,
+		onProgress: deps.onProgress,
+	});
+
 	const media = createPlayerMedia({
 		src: deps.src,
 		video: deps.video,
 		onLoad: deps.onLoad,
 		onFatal: deps.onFatal,
 		audioPreference: deps.audioPreference,
-	});
-
-	const progress = createProgressReporter({
-		video: deps.video,
-		duration: () => deps.transport.duration,
-		currentTime: () => deps.transport.currentTime,
-		onProgress: deps.onProgress,
 	});
 
 	const silentAudio = createSilentAudioWatch({

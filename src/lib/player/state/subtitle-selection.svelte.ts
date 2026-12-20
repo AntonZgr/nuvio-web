@@ -123,5 +123,10 @@ export function createSubtitleSelection(deps: {
 		};
 	});
 
-	return { state, setCaption, nudgeSubtitleOffset };
+	/** New source: back to the offset it starts on. */
+	function resetOffset() {
+		state.subtitleOffset = deps.initialOffset();
+	}
+
+	return { state, setCaption, nudgeSubtitleOffset, resetOffset };
 }
