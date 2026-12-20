@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
+	import type { Snippet } from "svelte";
 	import { fly } from "svelte/transition";
 	import type { MetaPreview } from "#lib/addons/index.js";
 	import ScrollRail from "#lib/components/layout/scroll-rail.svelte";
@@ -13,6 +14,7 @@
 		href,
 		titleHidden = false,
 		preload = "hover",
+		headerAction,
 	}: {
 		title: string;
 		items: MetaPreview[];
@@ -20,6 +22,7 @@
 		/** Keep the heading for screen readers but don't show it. */
 		titleHidden?: boolean;
 		preload?: "hover" | "tap";
+		headerAction?: Snippet;
 	} = $props();
 </script>
 
@@ -29,14 +32,21 @@
 			<h2 class={titleHidden ? "sr-only" : "text-xl font-semibold tracking-tight"}>
 				{title}
 			</h2>
-			{#if href}
-				<a
-					{href}
-					class="flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-				>
-					{m.media_see_all()}
-					<ChevronRightIcon class="size-4" />
-				</a>
+			{#if href || headerAction}
+				<div class="flex shrink-0 items-center gap-2">
+					{#if headerAction}
+						{@render headerAction()}
+					{/if}
+					{#if href}
+						<a
+							{href}
+							class="flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+						>
+							{m.media_see_all()}
+							<ChevronRightIcon class="size-4" />
+						</a>
+					{/if}
+				</div>
 			{/if}
 		</div>
 
