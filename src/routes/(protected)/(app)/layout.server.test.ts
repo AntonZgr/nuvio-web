@@ -15,7 +15,12 @@ import { MemoryCache } from "#lib/services/cache.service.js";
 import { CACHE, Container } from "#lib/services/index.js";
 import { load } from "./+layout.server.ts";
 
-function call(profileId: number | null, pinEnabled = false, onDisk = false) {
+function call(
+	profileId: number | null,
+	pinEnabled = false,
+	onDisk = false,
+	pinVerified = false,
+) {
 	const services = new Container("test")
 		.provide(LOCAL_DOWNLOADS, onDisk ? ({} as never) : null)
 		.provide(CACHE, new MemoryCache());
@@ -23,6 +28,7 @@ function call(profileId: number | null, pinEnabled = false, onDisk = false) {
 		locals: {
 			session: { accountKey: "u" },
 			profileId,
+			pinVerified,
 			nuvio: { withFetch: () => ({}) },
 			services,
 		},
@@ -49,10 +55,16 @@ describe("(app) layout", () => {
 		});
 	});
 
-	it("sends a missing or PIN-locked profile to the picker", async () => {
+	it("sends a missing or unverified PIN-locked profile to the picker", async () => {
 		const picker = { status: 303, location: "profiles?redirectTo=%2Flibrary" };
 		await expect(call(null)).rejects.toMatchObject(picker);
 		await expect(call(3)).rejects.toMatchObject(picker);
 		await expect(call(2, true)).rejects.toMatchObject(picker);
+	});
+
+	it("loads a PIN-locked profile once verified for this browser session", async () => {
+		await expect(call(2, true, false, true)).resolves.toMatchObject({
+			profile: { profile_index: 2, pin_enabled: true },
+		});
 	});
 });

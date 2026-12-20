@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseService } from "#lib/services/database.service.js";
+import { ensureProfilePinColumns } from "./profile-pin.ts";
 
 export type Entity = "library" | "progress" | "watched";
 export type BlobKind = "settings" | "home_catalog" | "collections";
@@ -58,6 +59,9 @@ CREATE TABLE IF NOT EXISTS backend_profiles (
 	uses_primary_addons  INTEGER NOT NULL,
 	avatar_id            TEXT,
 	avatar_url           TEXT,
+	pin_hash             TEXT,
+	pin_failed_attempts  INTEGER NOT NULL DEFAULT 0,
+	pin_locked_until     INTEGER,
 	created_at           INTEGER NOT NULL,
 	updated_at           INTEGER NOT NULL,
 	PRIMARY KEY (user_id, profile_index)
@@ -126,6 +130,9 @@ interface ProfileRow {
 	uses_primary_addons: number;
 	avatar_id: string | null;
 	avatar_url: string | null;
+	pin_hash: string | null;
+	pin_failed_attempts: number;
+	pin_locked_until: number | null;
 	created_at: number;
 	updated_at: number;
 }
@@ -173,8 +180,9 @@ function profileView(row: ProfileRow) {
 		uses_primary_addons: row.uses_primary_addons === 1,
 		avatar_id: row.avatar_id,
 		avatar_url: row.avatar_url,
-		pin_enabled: false,
-		pin_locked_until: null,
+		pin_enabled: Boolean(row.pin_hash),
+		pin_locked_until:
+			row.pin_locked_until !== null ? isoTime(row.pin_locked_until) : null,
 		created_at: isoTime(row.created_at),
 		updated_at: isoTime(row.updated_at),
 	};
@@ -231,6 +239,7 @@ export class BackendStore {
 		const db = this.database.connect();
 		if (this.#migrated !== db) {
 			db.run(SCHEMA);
+			ensureProfilePinColumns(db);
 			this.#migrated = db;
 		}
 		return db;

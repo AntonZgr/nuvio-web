@@ -18,7 +18,7 @@ export const load: LayoutServerLoad = async ({
 	if (
 		!(locals.session && profile) ||
 		locals.profileId == null ||
-		profile.pin_enabled
+		(profile.pin_enabled && !locals.pinVerified)
 	) {
 		// Carry the destination through the profile picker so a shared link
 		// (`/detail/...`) lands where it meant to, not on a generic home feed.

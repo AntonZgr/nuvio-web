@@ -253,6 +253,24 @@ describe("profile id cookie", () => {
 		}
 		jar.set("nuvio_profile", signSessionValue(sessionId, SECRET));
 		expect(session.readProfileId()).toBeNull();
+		jar.set("nuvio_profile", signSessionValue(`${sessionId}:2:bad`, SECRET));
+		expect(session.readProfileSession()).toBeNull();
+	});
+
+	it("forces a browser-session cookie and tracks pinVerified when PIN-unlocked", () => {
+		const { session, sets } = signedIn();
+		session.writeProfileId(2, true, true);
+		expect(sets.at(-1)?.opts).not.toHaveProperty("maxAge");
+		expect(session.readProfileSession()).toEqual({
+			profileId: 2,
+			pinVerified: true,
+		});
+
+		session.writeProfileId(3, false, false);
+		expect(session.readProfileSession()).toEqual({
+			profileId: 3,
+			pinVerified: false,
+		});
 	});
 
 	it("clearProfileId only drops the profile cookie", () => {

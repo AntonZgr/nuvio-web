@@ -40,6 +40,7 @@ export const load: LayoutServerLoad = async ({ locals, url, fetch }) => {
 			.get(ADMIN)
 			.isAdmin(locals.session.user.email, locals.session.trusted),
 		profileId: locals.profileId,
+		pinVerified: locals.pinVerified,
 		profiles: profiles
 			.sort((a, b) => a.profile_index - b.profile_index)
 			.map((profile) =>
