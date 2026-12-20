@@ -28,6 +28,7 @@
 		externalPlayerHandoff,
 		prefersExternal,
 	} from "#lib/player/external-player.js";
+	import { createImmersiveHandoff } from "#lib/player/state/mobile.svelte.js";
 	import { createMpvFallback } from "#lib/player/state/mpv-fallback.svelte.js";
 	import { saveUiSettings } from "#lib/settings/settings.remote.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
@@ -155,10 +156,11 @@
 			: {},
 	);
 
+	const immersive = createImmersiveHandoff(); // Next keeps fullscreen + PiP
 	function playVideo(videoId: string) {
 		episodesOpen = false;
 		bingeFrom = null;
-		void goto(playerHref(videoId));
+		goToEpisode(videoId);
 	}
 
 	// A finished download of this video plays from disk, whatever was picked.
@@ -476,8 +478,9 @@
 		};
 	}
 
-	function playerHref(videoId: string): string {
-		return resolve(`player/series/${encodeURIComponent(videoId)}`);
+	function goToEpisode(videoId: string) {
+		immersive.advance();
+		void goto(resolve(`player/series/${encodeURIComponent(videoId)}`));
 	}
 
 	// Detail page keys on the base content id, not an episode's `video_id`.
@@ -520,7 +523,7 @@
 		cancelUpNext();
 		if (target) {
 			bingeFrom = selection;
-			void goto(playerHref(target.videoId));
+			goToEpisode(target.videoId);
 		}
 	}
 
@@ -797,6 +800,7 @@
         introEnd={segments?.intro?.end ?? null}
         outroStart={segments?.credits?.start ?? null}
         minimized={endOfShow}
+        keepImmersive={immersive.keep}
         onRestore={backToVideo}
         onProgress={progressReporter()}
         onEnded={() => reachedEnd(true)}

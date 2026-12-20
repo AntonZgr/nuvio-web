@@ -82,6 +82,11 @@ export interface VideoPlayerProps {
 	outroStart?: number | null;
 	/** Shrink to a corner PiP (the page's end-of-show takeover). */
 	minimized?: boolean;
+	/**
+	 * Read on unmount: true when the next episode's player takes over, so
+	 * fullscreen (and Android's picture-in-picture with it) stands.
+	 */
+	keepImmersive?: () => boolean;
 	/** Clicking the minimized player brings it back full size. */
 	onRestore?: () => void;
 	/**

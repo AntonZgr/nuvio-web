@@ -47,15 +47,41 @@ function createOrientationLock() {
 			lock("landscape");
 			addEventListener("devicemotion", follow);
 		},
+		/** Stop following how the phone is held; the lock itself stays. */
+		stop() {
+			removeEventListener("devicemotion", follow);
+		},
 		release() {
 			removeEventListener("devicemotion", follow);
-			try {
-				orientation()?.unlock?.();
-			} catch {
-				// Nothing was locked.
-			}
+			unlockOrientation();
 		},
 	};
+}
+
+function unlockOrientation() {
+	try {
+		orientation()?.unlock?.();
+	} catch {
+		// Nothing was locked.
+	}
+}
+
+/**
+ * Drop the fullscreen + landscape lock the player took, on a touch device.
+ * The player calls it on unmount unless it's being replaced by the next
+ * episode; the player page calls it when it is left.
+ */
+export function leaveImmersive() {
+	if (typeof matchMedia === "undefined") {
+		return;
+	}
+	if (!matchMedia("(pointer: coarse)").matches) {
+		return;
+	}
+	unlockOrientation();
+	if (document.fullscreenElement) {
+		void document.exitFullscreen().catch(() => undefined);
+	}
 }
 
 /**
@@ -72,10 +98,15 @@ function createOrientationLock() {
  *   was entered), release it on leaving. In between, once the phone has been
  *   turned sideways, the lock follows how it's held: turning it back upright
  *   turns the picture back, even with the system's auto-rotate off.
+ * - `keepImmersive` : read on unmount. True when another player is about to
+ *   take over (next episode): fullscreen then stands. On Android, Chrome's
+ *   picture-in-picture *is* fullscreen video, so exiting fullscreen there
+ *   dismisses the PiP window and strands the app with only the audio playing.
  */
 export function createMobilePlayback(deps: {
 	fullscreenTarget: () => Element | null;
 	minimized: () => boolean;
+	keepImmersive?: () => boolean;
 }) {
 	const coarse = new MediaQuery("(pointer: coarse)", false);
 	let attempted = false;
@@ -127,16 +158,22 @@ export function createMobilePlayback(deps: {
 		retryOnTap = false;
 	}
 
+	// Taking over from a player that kept fullscreen (next episode): no
+	// `fullscreenchange` fires, so pick the orientation lock up here.
+	$effect(() => {
+		if (coarse.current && orientation() && document.fullscreenElement) {
+			orientationLock.start();
+		}
+	});
+
 	// Leaving the player (Back, navigation) mustn't strand the app fullscreen
-	// and sideways.
+	// and sideways : unless the next episode's player is taking over.
 	$effect(() => () => {
-		if (!coarse.current) {
+		orientationLock.stop();
+		if (deps.keepImmersive?.()) {
 			return;
 		}
-		orientationLock.release();
-		if (document.fullscreenElement) {
-			void document.exitFullscreen().catch(() => undefined);
-		}
+		leaveImmersive();
 	});
 
 	return {
@@ -147,5 +184,26 @@ export function createMobilePlayback(deps: {
 		onTap,
 		onFullscreenChange,
 		reset,
+	};
+}
+
+/**
+ * The player page's side of `keepImmersive`: `advance()` before navigating to
+ * another episode, hand `keep` to the player. The outgoing player reads it
+ * once on unmount. Leaving the page (whatever is showing, a failed navigation
+ * included) drops fullscreen, so a stale mark can't strand it.
+ */
+export function createImmersiveHandoff() {
+	let advancing = false;
+	$effect(() => () => leaveImmersive());
+	return {
+		advance() {
+			advancing = true;
+		},
+		keep() {
+			const keep = advancing;
+			advancing = false;
+			return keep;
+		},
 	};
 }

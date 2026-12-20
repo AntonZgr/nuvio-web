@@ -68,6 +68,7 @@
 		introEnd = null,
 		outroStart = null,
 		minimized = false,
+		keepImmersive,
 		onRestore,
 		drawerOpen = false,
 		onProgress,
@@ -121,6 +122,7 @@
 	const mobile = createMobilePlayback({
 		fullscreenTarget,
 		minimized: () => minimized,
+		keepImmersive: () => keepImmersive?.() ?? false,
 	});
 
 	// Multi-tab coherence: starting playback here pauses this video in every
