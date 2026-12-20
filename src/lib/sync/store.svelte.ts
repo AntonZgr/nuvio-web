@@ -165,7 +165,10 @@ class SyncStore {
 			this.#onVisible = () => {
 				if (document.visibilityState === "visible") {
 					void this.sync();
-					this.#live?.connect();
+					this.#live?.resume();
+				} else {
+					// Hidden for long (a player in VLC, another tab): the stream closes.
+					this.#live?.suspend();
 				}
 			};
 			document.addEventListener("visibilitychange", this.#onVisible);
@@ -184,6 +187,10 @@ class SyncStore {
 					this.#applyBroadcast(event.data as SyncChannelMessage);
 			}
 			this.#live.connect();
+			if (document.visibilityState === "hidden") {
+				// Opened in the background: no event will say so.
+				this.#live.suspend();
+			}
 		}
 	}
 

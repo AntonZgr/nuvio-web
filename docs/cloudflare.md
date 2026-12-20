@@ -140,10 +140,11 @@ and the cache lives in the object's memory.
   rendering a large page or signing in to the **built-in backend** (PBKDF2) can
   take more, and Cloudflare then answers with error 1102. If you see that, the
   Workers Paid plan ($5/month) lifts the limit to 30 s; nothing else changes.
-- **Durable Object time.** An open tab holds `/api/events` open, which keeps the
-  object running. One tab open around the clock is roughly 10 800 of the
-  13 000 GB-s the Free plan includes per day; several devices open all day can
-  exceed it, after which requests fail until midnight UTC.
+- **Durable Object time.** A visible tab holds `/api/events` open, which keeps
+  the object running. A tab hidden for 30 seconds (in the background, or behind
+  a stream playing in VLC) closes it and catches up when shown again, so only
+  tabs someone is looking at count. One visible tab around the clock would be
+  roughly 10 800 of the 13 000 GB-s the Free plan includes per day.
 - **One location.** The object lives in one Cloudflare location, chosen near the
   first request. Fine for a personal instance.
 - **Mail.** Cloudflare blocks outbound port 25: use port 465 (TLS) or 587
