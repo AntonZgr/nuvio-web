@@ -1323,5 +1323,9 @@
 	"person_tmdb_alert_body": "Set a TMDB API key in Settings → Integrations (or install a person-capable metadata addon such as AIOMetadata) to enable actor search and full filmographies.",
 	"person_tmdb_alert_title": "TMDB API key not set",
 	"person_view_profile": "View filmography",
-	"search_people": "People"
+	"search_people": "People",
+	"collection_eyebrow": "Collection · {addon}",
+	"collection_empty": "No titles available in this collection yet.",
+	"collection_load_more": "Show more ({count})",
+	"media_view_collection": "Open collection"
 }

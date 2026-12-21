@@ -1,4 +1,9 @@
-import { similarToTitle, titleMeta } from "#lib/addons/server.js";
+import {
+	collectionBatch,
+	collectionMeta,
+	similarToTitle,
+	titleMeta,
+} from "#lib/addons/server.js";
 import { CACHE } from "#lib/services/index.js";
 import { profileData } from "#lib/userdata/server.js";
 import {
@@ -9,8 +14,11 @@ import {
 import { pullNextToAir, pullProgressRows } from "#lib/watch/watch-data.js";
 import type { PageServerLoad } from "./$types";
 
+const INITIAL_COLLECTION_ROWS = 8;
+
 export const load: PageServerLoad = ({ params, locals, fetch }) => {
 	const { type, id } = params;
+	const isCollection = type === "collection";
 
 	// Streamed (unawaited): navigation completes on the shell and the hero
 	// fills in behind its skeleton. Resolving here rather than in a client
@@ -18,7 +26,38 @@ export const load: PageServerLoad = ({ params, locals, fetch }) => {
 	// known, instead of after the page has shipped, hydrated, and made a
 	// second round trip. `null` marks "no addon had it" : the page shows its
 	// own not-found state.
-	const meta = titleMeta(type, id).catch(() => null);
+	const meta = (
+		isCollection
+			? collectionMeta(type, id)
+			: titleMeta(type, id).then((result) =>
+					result ? { ...result, addonId: "" } : null,
+				)
+	).catch(() => null);
+
+	if (isCollection) {
+		const collectionSlots = meta
+			.then((result) => {
+				const sources = result?.meta.collection?.sources ?? [];
+				if (!(result?.addonId && sources.length > 0)) {
+					return [];
+				}
+				return collectionBatch(
+					result.addonId,
+					sources.slice(0, INITIAL_COLLECTION_ROWS),
+				);
+			})
+			.catch(() => []);
+
+		return {
+			type,
+			id,
+			meta,
+			collectionSlots,
+			similar: Promise.resolve({ metas: [] }),
+			nextToAir: Promise.resolve(null),
+			progress: Promise.resolve({} as TitleProgress),
+		};
+	}
 
 	// Chained off the same promise so "more like this" doesn't need the genres
 	// to reach the browser first.
@@ -56,5 +95,13 @@ export const load: PageServerLoad = ({ params, locals, fetch }) => {
 		})
 		.catch((): TitleProgress => ({}));
 
-	return { type, id, meta, similar, nextToAir, progress };
+	return {
+		type,
+		id,
+		meta,
+		collectionSlots: Promise.resolve([]),
+		similar,
+		nextToAir,
+		progress,
+	};
 };

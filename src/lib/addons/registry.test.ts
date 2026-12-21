@@ -230,6 +230,10 @@ describe("AddonRegistry catalogs", () => {
 		expect(twice.findCatalog("org.test~2", "movie", "top")?.addon.url).toBe(
 			"https://addon.example/other/manifest.json",
 		);
+		expect(twice.findAddon("org.test~2")?.url).toBe(
+			"https://addon.example/other/manifest.json",
+		);
+		expect(twice.findAddon("missing")).toBeUndefined();
 	});
 
 	it("discovers person meta addons and searchable people_search catalogs", () => {

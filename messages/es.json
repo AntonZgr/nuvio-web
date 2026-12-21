@@ -1323,5 +1323,9 @@
 	"person_tmdb_alert_body": "Configura una clave API de TMDB en Ajustes → Integraciones (o instala un complemento de metadatos compatible con personas como AIOMetadata) para activar la búsqueda de actores y filmografías completas.",
 	"person_tmdb_alert_title": "Clave API de TMDB no configurada",
 	"person_view_profile": "Ver filmografía",
-	"search_people": "Personas"
+	"search_people": "Personas",
+	"collection_eyebrow": "Colección · {addon}",
+	"collection_empty": "Todavía no hay títulos disponibles en esta colección.",
+	"collection_load_more": "Mostrar más ({count})",
+	"media_view_collection": "Abrir colección"
 }

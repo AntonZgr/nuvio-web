@@ -11,8 +11,8 @@ import {
 	encodeAddonId,
 } from "./directory.ts";
 import { parseAddonUrl } from "./manifest.ts";
-import type { AddonRegistry } from "./registry.ts";
-import type { Meta, MetaPreview } from "./types.ts";
+import type { AddonRegistry, InstalledAddon } from "./registry.ts";
+import type { Meta, MetaCollectionSource, MetaPreview } from "./types.ts";
 
 // Home shows up to 8 catalogs (16 once the user arranged them): the default
 // feed goes out in one wave, an arranged one in two rather than as one burst.
@@ -31,6 +31,7 @@ export interface CatalogSource {
 			genre?: string;
 			skip?: number;
 			search?: string;
+			allowUnlisted?: boolean;
 		},
 		addonId?: string,
 	) => Promise<{
@@ -253,6 +254,14 @@ export async function catalogPage(
 	};
 }
 
+/** One child catalog rail inside an addon `type: "collection"` hub. */
+export interface CollectionRowSlot {
+	type: string;
+	catalogId: string;
+	title: string;
+	metas: Promise<MetaPreview[]>;
+}
+
 /** One title's metadata, or `null` when no installed addon has any. */
 export async function titleMeta(
 	client: CatalogSource,
@@ -263,6 +272,45 @@ export async function titleMeta(
 	return result
 		? { meta: result.meta, addonName: result.addon.manifest.name }
 		: null;
+}
+
+/** Same as `titleMeta`, plus the providing addon's registry ID for child collection catalogs. */
+export async function collectionMeta(
+	client: CatalogSource,
+	registry: Pick<AddonRegistry, "idOf">,
+	type: string,
+	id: string,
+): Promise<{ meta: Meta; addonName: string; addonId: string } | null> {
+	const result = await client.getMeta(type, id);
+	return result
+		? {
+				meta: result.meta,
+				addonName: result.addon.manifest.name,
+				addonId: registry.idOf(result.addon as InstalledAddon),
+			}
+		: null;
+}
+
+/** Streamed catalog rows for an addon collection's `meta.collection.sources`. */
+export function collectionRowSlots(
+	client: CatalogSource,
+	addonId: string,
+	sources: MetaCollectionSource[],
+): CollectionRowSlot[] {
+	const gate = limiter(CATALOG_CONCURRENCY);
+	return sources.map((source) => ({
+		type: source.type,
+		catalogId: source.catalogId,
+		title: source.name ?? source.catalogId,
+		metas: gate(() =>
+			client.getCatalog(
+				{ type: source.type, id: source.catalogId, allowUnlisted: true },
+				addonId,
+			),
+		)
+			.then((result) => (result?.metas ?? []).slice(0, 20))
+			.catch(() => []),
+	}));
 }
 
 const DIRECTORY_CONCURRENCY = 4;

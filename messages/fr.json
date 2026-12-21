@@ -1323,5 +1323,9 @@
 	"person_tmdb_alert_body": "Définissez une clé API TMDB dans Paramètres → Intégrations (ou installez une extension de métadonnées prenant en charge les personnes comme AIOMetadata) pour activer la recherche d'acteurs et les filmographies complètes.",
 	"person_tmdb_alert_title": "Clé API TMDB non définie",
 	"person_view_profile": "Voir la filmographie",
-	"search_people": "Personnalités"
+	"search_people": "Personnalités",
+	"collection_eyebrow": "Collection · {addon}",
+	"collection_empty": "Aucun titre disponible dans cette collection pour le moment.",
+	"collection_load_more": "Afficher plus ({count})",
+	"media_view_collection": "Ouvrir la collection"
 }

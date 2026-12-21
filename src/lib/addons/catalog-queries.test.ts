@@ -3,6 +3,8 @@ import {
 	addonDirectory,
 	type CatalogSource,
 	catalogPage,
+	collectionMeta,
+	collectionRowSlots,
 	homeCatalogRows,
 	homeCatalogSlots,
 	searchAllCatalogs,
@@ -376,6 +378,73 @@ describe("titleMeta", () => {
 
 	it("is null when nothing has it", async () => {
 		expect(await titleMeta(source(), "movie", "tt0")).toBeNull();
+	});
+});
+
+describe("collectionMeta / collectionRowSlots", () => {
+	it("returns meta, addonName, and resolved addonId or null", async () => {
+		const addon = { manifest: { id: "aio", name: "AIOMetadata" } };
+		const registry = {
+			idOf: vi.fn(() => "aio~2"),
+		} as unknown as AddonRegistry;
+		const client = source({
+			getMeta: vi.fn(async () => ({
+				meta: { id: "col:1", type: "collection", name: "Netflix" },
+				addon,
+			})),
+		});
+
+		expect(
+			await collectionMeta(client, registry, "collection", "col:1"),
+		).toEqual({
+			meta: { id: "col:1", type: "collection", name: "Netflix" },
+			addonName: "AIOMetadata",
+			addonId: "aio~2",
+		});
+		expect(
+			await collectionMeta(source(), registry, "collection", "missing"),
+		).toBeNull();
+	});
+
+	it("streams unlisted collection source rows with allowUnlisted and handles failures", async () => {
+		const getCatalog = vi.fn(
+			async (query: { type: string; id: string; allowUnlisted?: boolean }) => {
+				if (query.id === "fail") {
+					throw new Error("boom");
+				}
+				if (query.id === "empty") {
+					return null;
+				}
+				return {
+					metas: Array.from({ length: 25 }, (_, index) => ({
+						id: `${query.id}-${index}`,
+						type: query.type,
+						name: `Item ${index}`,
+					})),
+					from: { addonId: "aio", addon: { manifest: { name: "AIO" } } },
+				};
+			},
+		);
+
+		const slots = collectionRowSlots(source({ getCatalog }), "aio", [
+			{ type: "movie", catalogId: "ok", name: "Top Movies" },
+			{ type: "series", catalogId: "empty" },
+			{ type: "movie", catalogId: "fail", name: "Broken" },
+		]);
+
+		expect(slots.map((slot) => slot.title)).toEqual([
+			"Top Movies",
+			"empty",
+			"Broken",
+		]);
+		const settled = await Promise.all(slots.map((slot) => slot.metas));
+		expect(settled[0]).toHaveLength(20);
+		expect(settled[1]).toEqual([]);
+		expect(settled[2]).toEqual([]);
+		expect(getCatalog).toHaveBeenCalledWith(
+			{ type: "movie", id: "ok", allowUnlisted: true },
+			"aio",
+		);
 	});
 });
 

@@ -6,6 +6,7 @@
 	import EyeOffIcon from "@lucide/svelte/icons/eye-off";
 	import FilmIcon from "@lucide/svelte/icons/film";
 	import InfoIcon from "@lucide/svelte/icons/info";
+	import LayoutGridIcon from "@lucide/svelte/icons/layout-grid";
 	import PlayIcon from "@lucide/svelte/icons/play";
 	import PlusIcon from "@lucide/svelte/icons/plus";
 	import TvIcon from "@lucide/svelte/icons/tv";
@@ -90,12 +91,16 @@
 			? item.imdbRating.toFixed(1)
 			: item.imdbRating || null,
 	);
+	const isCollection = $derived(item.type === "collection");
 	const contentType = $derived(item.type === "series" ? "series" : "movie");
 	const inLibrary = $derived(
-		sync.authoritative && sync.isInLibrary(contentType, item.id),
+		!isCollection &&
+			sync.authoritative &&
+			sync.isInLibrary(contentType, item.id),
 	);
 	const watched = $derived(
-		contentType === "movie" &&
+		!isCollection &&
+			contentType === "movie" &&
 			Boolean(
 				titleProgressFor(sync.progress, "movie", item.id, {
 					history: sync.history,
@@ -192,49 +197,64 @@
 		}
 	}
 
-	const menuActions = $derived<MenuAction[]>([
-		inLibrary
-			? {
-					label: m.library_remove(),
-					icon: BookmarkXIcon,
-					onSelect: toggleLibrary,
-				}
-			: { label: m.library_add(), icon: PlusIcon, onSelect: toggleLibrary },
-		contentType === "movie"
-			? watched
-				? {
-						label: m.common_mark_unwatched(),
-						icon: EyeOffIcon,
-						onSelect: toggleWatched,
-					}
-				: {
-						label: m.common_mark_watched(),
-						icon: EyeIcon,
-						onSelect: toggleWatched,
-					}
-			: {
-					label: m.common_mark_all_watched(),
-					icon: EyeIcon,
-					disabled: markingAllWatched,
-					onSelect: markAllWatched,
-				},
-		{
-			label: m.media_view_details(),
-			icon: InfoIcon,
-			separator: true,
-			onSelect: () =>
-				goto(
-					resolve(
-						`detail/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}`,
-					),
-				),
-		},
-	]);
+	const detailPath = $derived(
+		resolve(
+			`detail/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}`,
+		),
+	);
+
+	const menuActions = $derived<MenuAction[]>(
+		isCollection
+			? [
+					{
+						label: m.media_view_collection(),
+						icon: LayoutGridIcon,
+						onSelect: () => goto(detailPath),
+					},
+				]
+			: [
+					inLibrary
+						? {
+								label: m.library_remove(),
+								icon: BookmarkXIcon,
+								onSelect: toggleLibrary,
+							}
+						: {
+								label: m.library_add(),
+								icon: PlusIcon,
+								onSelect: toggleLibrary,
+							},
+					contentType === "movie"
+						? watched
+							? {
+									label: m.common_mark_unwatched(),
+									icon: EyeOffIcon,
+									onSelect: toggleWatched,
+								}
+							: {
+									label: m.common_mark_watched(),
+									icon: EyeIcon,
+									onSelect: toggleWatched,
+								}
+						: {
+								label: m.common_mark_all_watched(),
+								icon: EyeIcon,
+								disabled: markingAllWatched,
+								onSelect: markAllWatched,
+							},
+					{
+						label: m.media_view_details(),
+						icon: InfoIcon,
+						separator: true,
+						onSelect: () => goto(detailPath),
+					},
+				],
+	);
 </script>
 
 <ActionMenu title={item.name} actions={menuActions}>
     <a
-      href={resolve(`detail/${encodeURIComponent(item.type)}/${encodeURIComponent(item.id)}`)}
+      href={detailPath}
       aria-label={linkLabel}
       class={cn("group/poster flex flex-col gap-2.5", className)}
       data-sveltekit-preload-data={preload}
@@ -270,7 +290,9 @@
           <div
             class="flex size-full flex-col items-center justify-center gap-2 bg-linear-to-br from-muted via-muted to-background p-3 text-center"
           >
-            {#if item.type === "series"}
+            {#if isCollection}
+              <LayoutGridIcon class="size-7 text-muted-foreground/50" />
+            {:else if item.type === "series"}
               <TvIcon class="size-7 text-muted-foreground/50" />
             {:else}
               <FilmIcon class="size-7 text-muted-foreground/50" />
@@ -282,15 +304,17 @@
           class="pointer-events-none absolute inset-0 bg-linear-to-t from-black/70 via-black/5 to-transparent opacity-0 transition-opacity duration-300 group-hover/poster:opacity-100"
         ></div>
 
-        <div
-          class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-all duration-300 group-hover/poster:opacity-100"
-        >
-          <span
-            class="flex size-11 translate-y-1 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-md transition-transform duration-300 group-hover/poster:translate-y-0"
+        {#if !isCollection}
+          <div
+            class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-all duration-300 group-hover/poster:opacity-100"
           >
-            <PlayIcon class="size-5 translate-x-px fill-white" />
-          </span>
-        </div>
+            <span
+              class="flex size-11 translate-y-1 items-center justify-center rounded-full bg-white/15 text-white ring-1 ring-white/25 backdrop-blur-md transition-transform duration-300 group-hover/poster:translate-y-0"
+            >
+              <PlayIcon class="size-5 translate-x-px fill-white" />
+            </span>
+          </div>
+        {/if}
 
         {#if rating}
           <ImdbRating {rating} variant="badge" class="absolute top-2 left-2" />

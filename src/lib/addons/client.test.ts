@@ -169,6 +169,50 @@ describe("getCatalog", () => {
 		).getCatalog({ type: "movie", id: "top" });
 		expect(result?.metas).toEqual([]);
 	});
+
+	it("fetches unlisted source catalogs on a named addon only when allowUnlisted is set", async () => {
+		const noCatalogResource = installed({
+			baseUrl: "https://meta-only.example",
+			manifest: manifest({ id: "org.meta", resources: ["meta"] }),
+		});
+		const c = client(
+			[installed(), noCatalogResource],
+			fetchStub([
+				[
+					"one.example/catalog/movie/mdblist.70658.json",
+					{ metas: [{ id: "tt9", type: "movie", name: "Netflix Pick" }] },
+				],
+			]),
+		);
+
+		expect(
+			await c.getCatalog({ type: "movie", id: "mdblist.70658" }, "org.one"),
+		).toBeNull();
+		expect(
+			await c.getCatalog(
+				{ type: "movie", id: "mdblist.70658", allowUnlisted: true },
+				"missing",
+			),
+		).toBeNull();
+		expect(
+			await c.getCatalog(
+				{ type: "movie", id: "mdblist.70658", allowUnlisted: true },
+				"org.meta",
+			),
+		).toBeNull();
+
+		const result = await c.getCatalog(
+			{ type: "movie", id: "mdblist.70658", allowUnlisted: true },
+			"org.one",
+		);
+		expect(result?.metas).toEqual([
+			{ id: "tt9", type: "movie", name: "Netflix Pick", genres: [] },
+		]);
+		expect(result?.from.catalog).toEqual({
+			type: "movie",
+			id: "mdblist.70658",
+		});
+	});
 });
 
 describe("getMeta", () => {
@@ -566,6 +610,65 @@ describe("getMeta", () => {
 			released: "2020",
 		});
 		expect(videos[2]).toMatchObject({ title: "Episode", rating: undefined });
+	});
+
+	it("normalizes and deduplicates collection.sources while dropping malformed entries", async () => {
+		const addon = installed({
+			manifest: manifest({ types: ["movie", "collection"] }),
+		});
+		const result = await client(
+			[addon],
+			fetchStub([
+				[
+					"/meta/",
+					{
+						meta: {
+							id: "aiom.collection:1",
+							type: "collection",
+							name: "Netflix",
+							collection: {
+								sources: [
+									null,
+									{ type: "", catalogId: "bad" },
+									{
+										type: "movie",
+										catalogId: "  mdblist.70658 ",
+										name: " Top Movies ",
+									},
+									{ type: "movie", catalogId: "mdblist.70658", name: "Dup" },
+									{ type: "series", catalogId: "mdblist.70651" },
+								],
+							},
+						},
+					},
+				],
+			]),
+		).getMeta("collection", "aiom.collection:1");
+
+		expect(result?.meta.collection).toEqual({
+			sources: [
+				{ type: "movie", catalogId: "mdblist.70658", name: "Top Movies" },
+				{ type: "series", catalogId: "mdblist.70651" },
+			],
+		});
+
+		const emptyCollection = await client(
+			[addon],
+			fetchStub([
+				[
+					"/meta/",
+					{
+						meta: {
+							id: "aiom.collection:2",
+							type: "collection",
+							name: "Empty",
+							collection: { sources: "bad" },
+						},
+					},
+				],
+			]),
+		).getMeta("collection", "aiom.collection:2");
+		expect(emptyCollection?.meta.collection).toBeUndefined();
 	});
 });
 

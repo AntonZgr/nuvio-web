@@ -4,6 +4,7 @@ import { readJsonCapped, safeFetch } from "#lib/server/safe-fetch.js";
 import type { Cache } from "#lib/services/cache.service.js";
 import type { Logger } from "#lib/services/index.js";
 import { addonCacheKey } from "./cache-key.ts";
+import { normalizeCollection } from "./collection.ts";
 
 // Cap on simultaneous upstream addon requests during a fan-out : keeps a
 // many-addon profile from bursting well past a sane per-user request rate.
@@ -335,6 +336,7 @@ function normalizeMeta(raw: Meta): Meta {
 				(credit) => `${credit.type}:${credit.id}`,
 			)
 		: undefined;
+	const collection = normalizeCollection(raw.collection);
 	return {
 		...raw,
 		genres: stringList(raw.genres),
@@ -355,6 +357,7 @@ function normalizeMeta(raw: Meta): Meta {
 		),
 		...(appExtras ? { app_extras: appExtras } : {}),
 		...(credits ? { credits } : {}),
+		...(collection ? { collection } : { collection: undefined }),
 		videos: uniqueBy(
 			asArray<
 				MetaVideo & { name?: string; number?: number; description?: string }
@@ -425,12 +428,32 @@ export class AddonClient {
 		this.cache = cache;
 	}
 
+	private unlistedCatalogRef(
+		addonId: string,
+		type: string,
+		id: string,
+	): CatalogRef | undefined {
+		const addon = this.registry.findAddon(addonId);
+		if (!addon) {
+			return undefined;
+		}
+		const servesCatalog = addon.manifest.resources.some(
+			(entry) => (typeof entry === "string" ? entry : entry.name) === "catalog",
+		);
+		return servesCatalog
+			? { addon, addonId, catalog: { type, id } }
+			: undefined;
+	}
+
 	async getCatalog(
 		query: CatalogQuery,
 		addonId?: string,
 	): Promise<{ metas: MetaPreview[]; from: CatalogRef } | null> {
 		const ref = addonId
-			? this.registry.findCatalog(addonId, query.type, query.id)
+			? (this.registry.findCatalog(addonId, query.type, query.id) ??
+				(query.allowUnlisted
+					? this.unlistedCatalogRef(addonId, query.type, query.id)
+					: undefined))
 			: this.registry
 					.catalogs()
 					.find(

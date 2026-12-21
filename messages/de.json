@@ -1323,5 +1323,9 @@
 	"person_tmdb_alert_body": "Lege in den Einstellungen → Integrationen einen TMDB-API-Schlüssel fest (oder installiere ein personenfähiges Metadaten-Add-on wie AIOMetadata), um die Schauspielersuche und vollständige Filmografien zu aktivieren.",
 	"person_tmdb_alert_title": "TMDB-API-Schlüssel nicht festgelegt",
 	"person_view_profile": "Filmografie ansehen",
-	"search_people": "Personen"
+	"search_people": "Personen",
+	"collection_eyebrow": "Sammlung · {addon}",
+	"collection_empty": "In dieser Sammlung sind noch keine Titel verfügbar.",
+	"collection_load_more": "Mehr anzeigen ({count})",
+	"media_view_collection": "Sammlung öffnen"
 }

@@ -17,6 +17,7 @@
 	import { toast } from "svelte-sonner";
 	import ScrollRail from "#lib/components/layout/scroll-rail.svelte";
 	import CastRow from "#lib/components/media/cast-row.svelte";
+	import CollectionHub from "#lib/components/media/collection-hub.svelte";
 	import MediaHero, {
 		heroPrimary,
 		heroSecondary,
@@ -89,14 +90,21 @@
 		.split(/(@@type@@|@@id@@)/);
 	const libraryQuery = libraryIds();
 	const meta = $derived(metaStream.current?.meta);
+	const addonName = $derived(metaStream.current?.addonName ?? null);
+	const addonId = $derived(metaStream.current?.addonId ?? "");
+	const isCollection = $derived(
+		type === "collection" || Boolean(meta?.collection?.sources?.length),
+	);
 	const progressStream = streamed(() => data.progress, {});
 	const progress = $derived(
-		sync.authoritative
-			? titleProgressFor(sync.progress, type, id, {
-					videos: meta?.videos,
-					history: sync.history,
-				})
-			: progressStream.current,
+		isCollection
+			? {}
+			: sync.authoritative
+				? titleProgressFor(sync.progress, type, id, {
+						videos: meta?.videos,
+						history: sync.history,
+					})
+				: progressStream.current,
 	);
 
 	// A non-reactive-in-template mirror of `meta`: only ever set to a real object,
@@ -117,9 +125,10 @@
 	});
 
 	const inLibrary = $derived(
-		sync.authoritative
-			? sync.isInLibrary(contentType, id)
-			: (libraryQuery.current ?? []).includes(id),
+		!isCollection &&
+			(sync.authoritative
+				? sync.isInLibrary(contentType, id)
+				: (libraryQuery.current ?? []).includes(id)),
 	);
 
 	const trailers = $derived(meta?.trailerStreams ?? []);
@@ -223,9 +232,11 @@
 	}
 
 	const ctaVideoId = $derived(
-		contentType === "movie"
-			? id
-			: (resumeEpisode?.id ?? firstEpisode?.id ?? null),
+		isCollection
+			? null
+			: contentType === "movie"
+				? id
+				: (resumeEpisode?.id ?? firstEpisode?.id ?? null),
 	);
 
 	// Flips once the page has settled on its CTA target : the query below then
@@ -258,7 +269,7 @@
 	const imdbId = $derived(/^tt\d+$/.test(id) ? id : null);
 
 	const providersQuery = $derived(
-		meta
+		meta && !isCollection
 			? watchProviders({
 					title: meta.name,
 					year: releaseYear,
@@ -446,6 +457,13 @@
                 </div>
             </div>
         </div>
+    {:else if stableMeta && isCollection}
+        <CollectionHub
+            meta={stableMeta}
+            {addonName}
+            {addonId}
+            initialSlots={data.collectionSlots}
+        />
     {:else if stableMeta}
         {@const details = stableMeta}
         <MediaHero
