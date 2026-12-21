@@ -126,6 +126,8 @@ export const uiSettingsSchema = v.object({
 	 *  the owner's own pending submissions into the skip-intro/outro lookup and
 	 *  raises their rate/usage limits. The public keyless tier works without it. */
 	introDbApiKey: v.fallback(v.string(), ""),
+	/** Optional personal TMDB API key / v4 token for actor details and filmographies. */
+	tmdbApiKey: v.fallback(v.string(), ""),
 });
 
 export type UiSettings = v.InferOutput<typeof uiSettingsSchema>;
@@ -152,6 +154,7 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
 	reuseLastLink: false,
 	linkCacheDays: 3,
 	introDbApiKey: "",
+	tmdbApiKey: "",
 };
 
 /** `font-size` for the `::cue` pseudo-element, as a share of the video height. */

@@ -69,12 +69,29 @@ export interface MetaPreview {
 	imdbRating?: string | number;
 	genres?: string[];
 	links?: MetaLink[];
+	creditKind?: "cast" | "crew" | "both";
+	roleLabel?: string;
+	voteCount?: number;
+	popularity?: number;
 }
 
 export interface MetaLink {
 	name: string;
 	category: string;
 	url: string;
+}
+
+export interface MetaCastMember {
+	name: string;
+	character?: string | null;
+	photo?: string | null;
+	tmdbId?: number | null;
+}
+
+export interface MetaAppExtras {
+	cast?: MetaCastMember[];
+	directors?: MetaCastMember[];
+	writers?: MetaCastMember[];
 }
 
 export interface MetaVideo {
@@ -105,6 +122,14 @@ export interface Meta extends MetaPreview {
 	status?: string;
 	videos?: MetaVideo[];
 	trailerStreams?: Array<{ title?: string; ytId: string }>;
+	app_extras?: MetaAppExtras;
+	/** Person metadata fields returned by `type: "person"` meta providers (e.g. AIOMetadata). */
+	birthday?: string;
+	deathday?: string;
+	birthPlace?: string;
+	knownFor?: string;
+	ids?: { tmdb?: string; tvdb?: string; imdb?: string };
+	credits?: MetaPreview[];
 	behaviorHints?: {
 		defaultVideoId?: string;
 		hasScheduledVideos?: boolean;

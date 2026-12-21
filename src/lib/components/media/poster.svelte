@@ -32,6 +32,7 @@
 		preload = "hover",
 		libraryBadge = true,
 		newEpisode = false,
+		showRole = false,
 	}: {
 		item: Pick<
 			MetaPreview,
@@ -42,12 +43,14 @@
 			| "posterShape"
 			| "releaseInfo"
 			| "imdbRating"
+			| "roleLabel"
 		>;
 		progress?: number;
 		class?: string;
 		/** Off where every poster is in the library anyway (the library page). */
 		libraryBadge?: boolean;
 		newEpisode?: boolean;
+		showRole?: boolean;
 		/**
 		 * When to start loading the title's page. `hover` everywhere by
 		 * default; see the collection page for the one place that needs `tap`.
@@ -342,6 +345,14 @@
         {#if item.releaseInfo}
           <p class="truncate text-xs text-muted-foreground">
             {item.releaseInfo}
+          </p>
+        {/if}
+        {#if showRole && item.roleLabel}
+          <p
+            title={item.roleLabel}
+            class="truncate text-xs text-muted-foreground/80"
+          >
+            {item.roleLabel}
           </p>
         {/if}
       </div>

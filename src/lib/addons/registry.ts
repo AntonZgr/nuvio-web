@@ -226,6 +226,50 @@ export class AddonRegistry {
 			addonServes(addon.manifest, resource, type, id),
 		);
 	}
+
+	/** Whether any installed addon can serve `meta` for `type` (e.g. AIOMetadata `person`). */
+	hasMetaProvider(type: string, id = "tmdb:1"): boolean {
+		return this.providersFor("meta", type, id).length > 0;
+	}
+
+	/** Installed addons declaring `person` meta support (`tmdb:` or `tvdb:` IDs), in profile order. */
+	personMetaAddons(): InstalledAddon[] {
+		const seen = new Set<InstalledAddon>();
+		const out: InstalledAddon[] = [];
+		for (const sampleId of ["tmdb:1", "tvdb:1"]) {
+			for (const addon of this.providersFor("meta", "person", sampleId)) {
+				if (!seen.has(addon)) {
+					seen.add(addon);
+					out.push(addon);
+				}
+			}
+		}
+		return out;
+	}
+
+	/** Whether any installed addon serves `person` metadata (`tmdb:` or `tvdb:`). */
+	hasPersonMetaProvider(): boolean {
+		return this.personMetaAddons().length > 0;
+	}
+
+	/** Searchable `people_search` catalogs (e.g. AIOMetadata's people search), in profile order. */
+	personSearchCatalogs(): CatalogRef[] {
+		return this.catalogs().filter(({ catalog }) => {
+			if (
+				!(
+					catalog.id === "people_search" ||
+					catalog.id.startsWith("people_search.")
+				)
+			) {
+				return false;
+			}
+			const extras =
+				catalog.extraSupported ??
+				catalog.extra?.map((entry) => entry.name) ??
+				[];
+			return extras.includes("search");
+		});
+	}
 }
 
 // Same cap as the resource fan-out in `client.ts`: a profile with a dozen

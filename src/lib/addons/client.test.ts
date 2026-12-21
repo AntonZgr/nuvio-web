@@ -446,6 +446,92 @@ describe("getMeta", () => {
 		expect(result?.meta.writer).toEqual(["Hampton"]);
 	});
 
+	it("normalizes app_extras cast/crew and derives flat cast when absent", async () => {
+		const result = await client(
+			[installed()],
+			fetchStub([
+				[
+					"/meta/",
+					{
+						meta: {
+							id: "tt0071154",
+							type: "movie",
+							name: "Appassionata",
+							app_extras: {
+								cast: [
+									{
+										name: "Keanu Reeves",
+										character: "Jack Traven",
+										photo:
+											"https://image.tmdb.org/t/p/w276_and_h350_face/reeves.jpg",
+										tmdbId: 6384,
+									},
+									{
+										name: "Keanu Reeves",
+										character: "Duplicate",
+										tmdbId: 6384,
+									},
+									{
+										name: "Bad Photo",
+										photo: "javascript:alert(1)",
+										tmdbId: -1,
+									},
+									null as never,
+									{ name: "   " },
+								],
+								directors: [{ name: "Gianluigi Calderone", tmdbId: 592_210 }],
+								writers: [{ name: "Graham Yost", tmdbId: 123 }],
+							},
+							credits: [
+								{ id: "tt0111257", type: "movie", name: "Speed" },
+								{ id: "tt0111257", type: "movie", name: "Speed" },
+							],
+						},
+					},
+				],
+			]),
+		).getMeta("movie", "tt0071154");
+
+		expect(result?.meta.cast).toEqual(["Keanu Reeves", "Bad Photo"]);
+		expect(result?.meta.director).toEqual(["Gianluigi Calderone"]);
+		expect(result?.meta.writer).toEqual(["Graham Yost"]);
+		expect(result?.meta.credits).toHaveLength(1);
+		expect(result?.meta.app_extras?.cast).toEqual([
+			{
+				name: "Keanu Reeves",
+				character: "Jack Traven",
+				photo: "https://image.tmdb.org/t/p/w276_and_h350_face/reeves.jpg",
+				tmdbId: 6384,
+			},
+			{
+				name: "Bad Photo",
+				character: null,
+				photo: null,
+				tmdbId: null,
+			},
+		]);
+
+		const emptyExtras = await client(
+			[installed()],
+			fetchStub([
+				[
+					"/meta/",
+					{
+						meta: {
+							id: "tt2",
+							type: "movie",
+							name: "Empty Extras",
+							app_extras: { cast: [], directors: [], writers: [] },
+						},
+					},
+				],
+			]),
+		).getMeta("movie", "tt2");
+		expect(emptyExtras?.meta.cast).toEqual([]);
+		expect(emptyExtras?.meta.director).toEqual([]);
+		expect(emptyExtras?.meta.writer).toEqual([]);
+	});
+
 	it("normalizes episodes: name→title, number→episode, imdbRating→rating", async () => {
 		const result = await client(
 			[installed()],

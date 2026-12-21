@@ -231,6 +231,29 @@ describe("AddonRegistry catalogs", () => {
 			"https://addon.example/other/manifest.json",
 		);
 	});
+
+	it("discovers person meta addons and searchable people_search catalogs", () => {
+		const reg = new AddonRegistry([
+			installed({
+				manifest: manifest({
+					id: "aio.person",
+					types: ["movie", "person"],
+					resources: ["catalog", "meta"],
+					idPrefixes: ["tmdb:", "tvdb:"],
+					catalogs: [
+						{ type: "movie", id: "top", extraSupported: ["search"] },
+						{ type: "movie", id: "people_search", extraSupported: ["search"] },
+						{ type: "series", id: "people_search.series" },
+					],
+				}),
+			}),
+		]);
+		expect(reg.hasPersonMetaProvider()).toBe(true);
+		expect(reg.personMetaAddons()).toHaveLength(1);
+		expect(reg.personSearchCatalogs().map((ref) => ref.catalog.id)).toEqual([
+			"people_search",
+		]);
+	});
 });
 
 describe("buildRegistry", () => {
@@ -357,5 +380,37 @@ describe("buildRegistry", () => {
 		expect(registry.addons.map((entry) => entry.manifest.id)).toEqual(
 			rows.map((_, index) => `a${index}`),
 		);
+	});
+
+	it("detects person meta providers such as AIOMetadata", () => {
+		const regular = manifest({ id: "cinemeta", types: ["movie", "series"] });
+		const aio = manifest({
+			id: "aio-metadata",
+			types: ["movie", "series", "person"],
+			idPrefixes: ["tmdb:", "tt"],
+		});
+		const withoutPerson = new AddonRegistry([
+			{
+				url: "https://a.test/manifest.json",
+				name: "Cinemeta",
+				enabled: true,
+				sortOrder: 0,
+				baseUrl: "https://a.test",
+				manifest: regular,
+			},
+		]);
+		const withPerson = new AddonRegistry([
+			...withoutPerson.addons,
+			{
+				url: "https://b.test/manifest.json",
+				name: "AIOMetadata",
+				enabled: true,
+				sortOrder: 1,
+				baseUrl: "https://b.test",
+				manifest: aio,
+			},
+		]);
+		expect(withoutPerson.hasMetaProvider("person")).toBe(false);
+		expect(withPerson.hasMetaProvider("person")).toBe(true);
 	});
 });
