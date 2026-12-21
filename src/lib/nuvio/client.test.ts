@@ -114,4 +114,19 @@ describe("NuvioClient rate limiting", () => {
 			(err) => err instanceof NuvioApiError && err.status === 429,
 		);
 	});
+
+	it("preserves API rejection messages when setPin fails without a current PIN", async () => {
+		const client = new NuvioClient({
+			fetch: vi.fn(async () =>
+				Response.json({ message: "PIN must be 4 digits" }, { status: 400 }),
+			) as unknown as typeof fetch,
+			session: fakeSession,
+		});
+		await expect(client.profiles.setPin(1, "123456")).resolves.toEqual({
+			ok: false,
+			reason: "rejected",
+			retryAfterSeconds: 0,
+			message: "PIN must be 4 digits",
+		});
+	});
 });

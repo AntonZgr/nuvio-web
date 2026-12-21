@@ -18,12 +18,15 @@ export function createPlayerLoadLifecycle(deps: {
 	onEnded?: () => void;
 }) {
 	let seeded = false;
+	// The source `reset()` ran for: the previous one never takes its start time.
+	let loadedSrc = "";
 	// One silent reload is attempted on a recoverable media error before we
 	// surface a fatal screen; reset whenever the source changes.
 	let recoveryAttempted = false;
 
 	// New source: clear the flags scoped to the previous stream.
 	function reset() {
+		loadedSrc = deps.src();
 		seeded = false;
 		recoveryAttempted = false;
 		deps.state.loading = true;
@@ -33,7 +36,7 @@ export function createPlayerLoadLifecycle(deps: {
 	function onLoadedMetadata() {
 		const video = deps.video();
 		const startTime = deps.startTime();
-		if (!seeded && startTime > 0 && video) {
+		if (!seeded && startTime > 0 && video && deps.src() === loadedSrc) {
 			video.currentTime = startTime;
 			seeded = true;
 		}
@@ -47,6 +50,7 @@ export function createPlayerLoadLifecycle(deps: {
 		const video = deps.video();
 		if (
 			seeded ||
+			deps.src() !== loadedSrc ||
 			startTime <= 0 ||
 			!video ||
 			video.readyState < HTMLMediaElement.HAVE_METADATA

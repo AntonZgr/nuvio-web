@@ -40,6 +40,7 @@ build uses instead (`cloudflare/vite.ts`):
 | `services/background.ts`         | the sync's own timer      | the Durable Object's alarm                                 |
 | `server/net.ts`                  | DNS-pinned sockets        | `fetch` (a Worker can't reach private addresses anyway)    |
 | `backend/passwords.ts`           | `Bun.password` (argon2id) | PBKDF2-SHA256, 100 000 iterations, via WebCrypto           |
+| `backend/pin-hash.ts`            | scrypt, N = 16384         | scrypt, N = 1024 (profile PINs, to fit 10 ms of CPU)       |
 
 ## Deploy
 
@@ -151,6 +152,10 @@ and the cache lives in the object's memory.
   (STARTTLS) on the admin page's SMTP settings.
 - **Built-in backend passwords** are PBKDF2 here, argon2id on Docker. Accounts
   moved from a Docker instance reset their password once.
+- **Profile PINs** are hashed with scrypt at N = 1024 here instead of the
+  default 16384, which alone would use several times the Free plan's 10 ms of
+  CPU on every unlock. A PIN has 10 000 values either way; the lockout after
+  five wrong tries is what protects it.
 - **Server downloads** (`NUVIO_DOWNLOADS_DIR`) are the desktop app's and don't
   exist here; downloads in the browser work as usual.
 

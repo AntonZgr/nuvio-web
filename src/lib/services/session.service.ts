@@ -15,6 +15,11 @@ import {
 
 export type { StoredSession } from "./session-store.service.ts";
 
+export interface ProfileSession {
+	profileId: number;
+	pinVerified: boolean;
+}
+
 const COOKIE_NAME = "nuvio_session";
 const PROFILE_COOKIE_NAME = "nuvio_profile";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
@@ -127,34 +132,53 @@ export class SessionService {
 		this.cookies.delete(PROFILE_COOKIE_NAME, { path: "/" });
 	}
 
-	readProfileId(): number | null {
+	readProfileSession(): ProfileSession | null {
 		const raw = this.cookies.get(PROFILE_COOKIE_NAME);
 		const sessionId = this.#sessionId();
 		if (!(raw && sessionId)) {
 			return null;
 		}
-		const [boundTo, value] =
-			verifySessionValue(raw, this.secret)?.split(":") ?? [];
-		if (boundTo !== sessionId) {
+		const decoded = verifySessionValue(raw, this.secret);
+		if (!decoded) {
 			return null;
 		}
-		const id = Number(value);
-		return Number.isInteger(id) && id >= MIN_PROFILE_ID && id <= MAX_PROFILE_ID
-			? id
-			: null;
+		const parts = decoded.split(":");
+		if (parts.length < 2 || parts.length > 3 || parts[0] !== sessionId) {
+			return null;
+		}
+		if (parts.length === 3 && parts[2] !== "pin") {
+			return null;
+		}
+		const id = Number(parts[1]);
+		if (!Number.isInteger(id) || id < MIN_PROFILE_ID || id > MAX_PROFILE_ID) {
+			return null;
+		}
+		return { profileId: id, pinVerified: parts[2] === "pin" };
+	}
+
+	readProfileId(): number | null {
+		return this.readProfileSession()?.profileId ?? null;
 	}
 
 	// `remember: false` makes it a browser-session cookie: the picker comes back after a restart.
-	writeProfileId(profileId: number, remember: boolean): void {
+	// PIN-verified picks are always stored as browser-session cookies so unlock never persists across restarts.
+	writeProfileId(
+		profileId: number,
+		remember: boolean,
+		pinVerified = false,
+	): void {
 		const sessionId = this.#sessionId();
 		if (!sessionId) {
 			return;
 		}
 		const { maxAge, ...browserSession } = this.#cookieOptions();
+		const value = pinVerified
+			? `${sessionId}:${profileId}:pin`
+			: `${sessionId}:${profileId}`;
 		this.cookies.set(
 			PROFILE_COOKIE_NAME,
-			signSessionValue(`${sessionId}:${profileId}`, this.secret),
-			remember ? { ...browserSession, maxAge } : browserSession,
+			signSessionValue(value, this.secret),
+			!pinVerified && remember ? { ...browserSession, maxAge } : browserSession,
 		);
 	}
 

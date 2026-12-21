@@ -22,6 +22,7 @@ declare global {
 				trusted: boolean;
 			} | null;
 			profileId: number | null;
+			pinVerified: boolean;
 			authCookie: string;
 			error: string;
 			errorId: string;

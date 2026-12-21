@@ -8,11 +8,22 @@ function setup() {
 	const onProgress = vi.fn();
 	const reporter = createProgressReporter({
 		video: () => element,
+		src: () => "https://example.test/a.mkv",
 		duration: () => media.duration,
 		currentTime: () => media.currentTime,
-		onProgress,
+		onProgress: () => current,
 	});
-	return { media, element, onProgress, reporter };
+	let current = onProgress;
+	return {
+		media,
+		element,
+		onProgress,
+		reporter,
+		/** The page hands the player another video's reporter. */
+		swap(next: typeof onProgress) {
+			current = next;
+		},
+	};
 }
 
 describe("createProgressReporter", () => {
@@ -55,5 +66,22 @@ describe("createProgressReporter", () => {
 		media.currentTime = 2;
 		reporter.flush();
 		expect(onProgress).toHaveBeenLastCalledWith(2, 1200);
+	});
+
+	it("keeps saving to a source's own reporter until the next source loads", () => {
+		const { media, onProgress, reporter, swap } = setup();
+		media.duration = 1200;
+		media.currentTime = 300;
+		reporter.flush();
+		const next = vi.fn();
+		swap(next);
+		media.currentTime = 310;
+		reporter.flush();
+		expect(onProgress).toHaveBeenLastCalledWith(310, 1200);
+		expect(next).not.toHaveBeenCalled();
+		reporter.reset();
+		media.currentTime = 4;
+		reporter.flush();
+		expect(next).toHaveBeenCalledWith(4, 1200);
 	});
 });

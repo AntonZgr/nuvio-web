@@ -1,5 +1,10 @@
 import * as v from "valibot";
 import { avatarCatalog } from "./avatars.ts";
+import {
+	clearProfilePinRecord,
+	setProfilePinRecord,
+	verifyProfilePinRecord,
+} from "./profile-pin.ts";
 import type { BackendStore, Entity, ItemInput, Scope } from "./store.ts";
 
 const MAX_ITEMS = 2000;
@@ -299,6 +304,15 @@ const progressDelete = v.pipe(
 	),
 );
 
+function pinCtx(caller: Caller, profileId: number) {
+	return {
+		db: caller.store.db(),
+		userId: caller.userId,
+		profileId,
+		now: caller.now,
+	};
+}
+
 /** Every RPC in the snapshot, by name. A `Map`, so `__proto__` and friends are never a function. */
 export const RPCS = new Map<string, Rpc>([
 	[
@@ -326,6 +340,40 @@ export const RPCS = new Map<string, Rpc>([
 		define(named, (caller, params) => {
 			caller.store.deleteProfileData(scopeOf(caller, params.p_profile_id));
 		}),
+	],
+	[
+		"verify_profile_pin",
+		define(
+			v.object({ p_profile_id: profileIndex, p_pin: required(32) }),
+			(c, p) => verifyProfilePinRecord(pinCtx(c, p.p_profile_id), p.p_pin),
+		),
+	],
+	[
+		"set_profile_pin",
+		define(
+			v.object({
+				p_profile_id: profileIndex,
+				p_pin: required(32),
+				p_current_pin: optionalText(32),
+			}),
+			(c, p) =>
+				setProfilePinRecord(
+					pinCtx(c, p.p_profile_id),
+					p.p_pin,
+					p.p_current_pin,
+				),
+		),
+	],
+	[
+		"clear_profile_pin",
+		define(
+			v.object({
+				p_profile_id: profileIndex,
+				p_current_pin: optionalText(32),
+			}),
+			(c, p) =>
+				clearProfilePinRecord(pinCtx(c, p.p_profile_id), p.p_current_pin),
+		),
 	],
 	[
 		"sync_push_addons",

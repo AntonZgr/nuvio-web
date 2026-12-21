@@ -270,33 +270,41 @@ function evictIfNotAllowed(
 	return true;
 }
 
-export const appHandle: Handle = async ({ event, resolve }) => {
-	const startedAt = performance.now();
-	const services = createRequestScope(event);
-	event.locals.services = services;
-	const session = services.get(SESSION);
+async function resolveActiveSession(
+	services: Container,
+	db: Database | null,
+	policy: BackendPolicy,
+): Promise<StoredSession | null> {
 	let stored: StoredSession | null;
 	try {
 		// Refreshes through the session store when due : the one refresh path
 		// the background sync shares, so the two never race on a rotated token.
-		stored = await session.read();
+		stored = await services.get(SESSION).read();
 	} catch (error) {
 		if (!(error instanceof NuvioApiError)) {
 			throw error;
 		}
 		// Upstream hiccup (5xx, 429) mid-refresh: this request goes signed-out,
 		// the session is kept, and the next request retries.
-		stored = null;
+		return null;
 	}
-
-	const db = services.get(DATABASE).tryConnect();
-	const policy = policyOrDefault(db);
 	if (stored && evictIfNotAllowed(services, db, policy, stored)) {
-		stored = null;
+		return null;
 	}
 	if (stored) {
 		services.get(ACTIVITY).seen(stored.user.email ?? stored.accountKey);
 	}
+	return stored;
+}
+
+export const appHandle: Handle = async ({ event, resolve }) => {
+	const startedAt = performance.now();
+	const services = createRequestScope(event);
+	event.locals.services = services;
+	const session = services.get(SESSION);
+	const db = services.get(DATABASE).tryConnect();
+	const policy = policyOrDefault(db);
+	const stored = await resolveActiveSession(services, db, policy);
 
 	event.locals.session = stored
 		? {
@@ -306,7 +314,9 @@ export const appHandle: Handle = async ({ event, resolve }) => {
 				trusted: isDefaultBackend(stored.backend, policy),
 			}
 		: null;
-	event.locals.profileId = stored ? session.readProfileId() : null;
+	const profileSession = stored ? session.readProfileSession() : null;
+	event.locals.profileId = profileSession?.profileId ?? null;
+	event.locals.pinVerified = profileSession?.pinVerified ?? false;
 	event.locals.nuvio = session.createNuvioClient(
 		event.fetch,
 		stored,

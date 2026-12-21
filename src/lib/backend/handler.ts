@@ -21,6 +21,7 @@ import {
 	restError,
 	safeEqual,
 } from "./http.ts";
+import { BackendRpcError } from "./profile-pin.ts";
 import { RPCS } from "./rpc.ts";
 import { BackendStore } from "./store.ts";
 
@@ -298,14 +299,22 @@ export class BuiltInBackend implements LocalBackend {
 		if (!body.ok) {
 			return body.response;
 		}
-		const outcome = rpc.call(
-			{
-				store: this.#store,
-				userId: caller.kind === "user" ? caller.claims.sub : "",
-				now: this.now(),
-			},
-			body.value,
-		);
+		let outcome: ReturnType<typeof rpc.call>;
+		try {
+			outcome = rpc.call(
+				{
+					store: this.#store,
+					userId: caller.kind === "user" ? caller.claims.sub : "",
+					now: this.now(),
+				},
+				body.value,
+			);
+		} catch (err) {
+			if (err instanceof BackendRpcError) {
+				return restError(err.status, err.code, err.message);
+			}
+			throw err;
+		}
 		if (!outcome.ok) {
 			return restError(400, "22023", issueMessage(outcome.issues));
 		}

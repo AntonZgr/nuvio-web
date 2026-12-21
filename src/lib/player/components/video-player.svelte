@@ -68,6 +68,8 @@
 		introEnd = null,
 		outroStart = null,
 		minimized = false,
+		pending = false,
+		keepImmersive,
 		onRestore,
 		drawerOpen = false,
 		onProgress,
@@ -103,7 +105,9 @@
 		fullscreenTarget,
 		video: () => video,
 		src: () => src,
-		startTime: () => startTime,
+		// Held on the previous source while the next one resolves: that
+		// source mustn't jump to the next episode's resume point.
+		startTime: () => (pending ? 0 : startTime),
 		panelOpen: () => panels.panelOpen,
 		tryRemux: () => fixSource("container"),
 		onFatal: (message) => {
@@ -121,6 +125,7 @@
 	const mobile = createMobilePlayback({
 		fullscreenTarget,
 		minimized: () => minimized,
+		keepImmersive: () => keepImmersive?.() ?? false,
 	});
 
 	// Multi-tab coherence: starting playback here pauses this video in every
@@ -175,6 +180,9 @@
 		captions.reset();
 		progress.reset();
 		mobile.reset();
+		started = false;
+		convertingAudio = false;
+		boostRestored = false;
 	}
 
 	const { media, progress, silentAudio, videoDecode } =
@@ -195,10 +203,10 @@
 				track: initialAudioTrack,
 			}),
 			tryFix: (reason) => fixSource(reason),
-			onProgress: (position, total) => reportProgress?.(position, total),
+			// Read once per source, inside: a save that lands after a navigation
+			// still belongs to the video it was made for.
+			onProgress: () => onProgress,
 		});
-	// Read once: a save that lands after a navigation still belongs to this video.
-	const reportProgress = untrack(() => onProgress);
 
 	createMediaSession({
 		video: () => video,
@@ -270,6 +278,40 @@
 	// cross-origin file may need a CORS reload first, or can't be boosted.
 	const boost = createVolumeBoost({ video: () => video, src: () => src });
 	$effect(() => () => boost.dispose());
+
+	// The `<video>` is kept across sources (next episode, another stream):
+	// Android's picture-in-picture is that element, and replacing it closes
+	// the window. Only an element Web Audio has taken is replaced : it can
+	// never be let go, and would play a cross-origin source silent.
+	let videoGeneration = $state(0);
+	let lastSrc = untrack(() => src);
+	$effect.pre(() => {
+		const next = src;
+		untrack(() => {
+			if (next === lastSrc) {
+				return;
+			}
+			lastSrc = next;
+			if (video && (boost.attached || video.crossOrigin !== null)) {
+				boost.dispose();
+				videoGeneration += 1;
+			}
+		});
+	});
+
+	// Waiting on the next episode's stream: the previous one stays on the
+	// element, paused under the spinner, so the element (and PiP) survive.
+	$effect(() => {
+		const element = video;
+		if (!(pending && element)) {
+			return;
+		}
+		element.pause();
+		transport.loading = true;
+		const hold = () => element.pause();
+		element.addEventListener("play", hold);
+		return () => element.removeEventListener("play", hold);
+	});
 	async function selectBoost(level: number) {
 		if (await boost.set(level)) {
 			onPlaybackSettings?.({ boost: level });
@@ -483,51 +525,53 @@
     !panels.panelOpen &&
     (transport.controlsVisible = false)}
 >
-  <!-- svelte-ignore a11y_media_has_caption -->
-  <video
-    bind:this={video}
-    bind:paused={transport.paused}
-    bind:currentTime={transport.currentTime}
-    bind:duration={transport.duration}
-    bind:volume={transport.volume}
-    bind:muted={transport.muted}
-    bind:buffered={transport.buffered}
-    autoplay
-    class={cn(
-      "size-full object-contain",
-      gestures.enabled && "touch-none [-webkit-touch-callout:none]",
-    )}
-    style:filter={gestures.brightness === 1
-      ? undefined
-      : `brightness(${gestures.brightness})`}
-    playsinline
-    onloadedmetadata={player.onLoadedMetadata}
-    onloadeddata={onReady}
-    oncanplay={onReady}
-    onplaying={onPlaying}
-    onwaiting={player.onWaiting}
-    onerror={player.onMediaError}
-    onpause={progress.flush}
-    onpointerdown={onVideoPointerDown}
-    onpointermove={gestures.pointermove}
-    onpointerup={gestures.pointerup}
-    onpointercancel={gestures.pointercancel}
-    oncontextmenu={(event) => gestures.enabled && event.preventDefault()}
-    onclick={onVideoClick}
-    onended={player.onEndedInternal}
-  >
-    {#each captions.options as track (track.key)}
-      {#if captions.ready[track.key]}
-        <track
-          data-addon
-          kind="subtitles"
-          srclang={track.lang}
-          label={track.key}
-          src={captions.ready[track.key]}
-        />
-      {/if}
-    {/each}
-  </video>
+  {#key videoGeneration}
+    <!-- svelte-ignore a11y_media_has_caption -->
+    <video
+      bind:this={video}
+      bind:paused={transport.paused}
+      bind:currentTime={transport.currentTime}
+      bind:duration={transport.duration}
+      bind:volume={transport.volume}
+      bind:muted={transport.muted}
+      bind:buffered={transport.buffered}
+      autoplay
+      class={cn(
+        "size-full object-contain",
+        gestures.enabled && "touch-none [-webkit-touch-callout:none]",
+      )}
+      style:filter={gestures.brightness === 1
+        ? undefined
+        : `brightness(${gestures.brightness})`}
+      playsinline
+      onloadedmetadata={player.onLoadedMetadata}
+      onloadeddata={onReady}
+      oncanplay={onReady}
+      onplaying={onPlaying}
+      onwaiting={player.onWaiting}
+      onerror={player.onMediaError}
+      onpause={progress.flush}
+      onpointerdown={onVideoPointerDown}
+      onpointermove={gestures.pointermove}
+      onpointerup={gestures.pointerup}
+      onpointercancel={gestures.pointercancel}
+      oncontextmenu={(event) => gestures.enabled && event.preventDefault()}
+      onclick={onVideoClick}
+      onended={player.onEndedInternal}
+    >
+      {#each captions.options as track (track.key)}
+        {#if captions.ready[track.key]}
+          <track
+            data-addon
+            kind="subtitles"
+            srclang={track.lang}
+            label={track.key}
+            src={captions.ready[track.key]}
+          />
+        {/if}
+      {/each}
+    </video>
+  {/key}
 
   <GestureFeedback feedback={gestures.feedback} />
 

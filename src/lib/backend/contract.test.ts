@@ -406,6 +406,65 @@ describe("profiles", () => {
 		});
 	});
 
+	it("sets, verifies, updates, and clears profile PINs while preserving locks across profile writes", async () => {
+		await client.profiles.replace({
+			p_client_max_profiles: 6,
+			p_profiles: [{ profile_index: 1, name: "Main" }],
+		});
+
+		expect(await client.profiles.setPin(1, "123456")).toEqual({
+			ok: false,
+			reason: "rejected",
+			retryAfterSeconds: 0,
+			message: "PIN must be exactly 4 digits",
+		});
+
+		expect(await client.profiles.setPin(1, "1234")).toEqual({
+			ok: true,
+			retryAfterSeconds: 0,
+		});
+		expect((await client.profiles.list())[0]?.pin_enabled).toBe(true);
+
+		expect(await client.profiles.verifyPin(1, "9999")).toEqual({
+			unlocked: false,
+			retryAfterSeconds: 0,
+		});
+		expect(await client.profiles.verifyPin(1, "1234")).toEqual({
+			unlocked: true,
+			retryAfterSeconds: 0,
+		});
+
+		// A metadata update via sync_push_profiles never drops the PIN hash.
+		await client.profiles.replace({
+			p_client_max_profiles: 6,
+			p_profiles: [{ profile_index: 1, name: "Main Updated" }],
+		});
+		expect((await client.profiles.list())[0]?.pin_enabled).toBe(true);
+
+		expect(await client.profiles.setPin(1, "5678", "0000")).toMatchObject({
+			ok: false,
+			reason: "invalid_pin",
+		});
+		expect(await client.profiles.setPin(1, "5678", "1234")).toEqual({
+			ok: true,
+			retryAfterSeconds: 0,
+		});
+		expect(await client.profiles.verifyPin(1, "5678")).toEqual({
+			unlocked: true,
+			retryAfterSeconds: 0,
+		});
+
+		expect(await client.profiles.clearPin(1, "0000")).toMatchObject({
+			ok: false,
+			reason: "invalid_pin",
+		});
+		expect(await client.profiles.clearPin(1, "5678")).toEqual({
+			ok: true,
+			retryAfterSeconds: 0,
+		});
+		expect((await client.profiles.list())[0]?.pin_enabled).toBe(false);
+	});
+
 	it("keeps slots past p_client_max_profiles (default 4)", async () => {
 		await client.profiles.replace({
 			p_client_max_profiles: 6,

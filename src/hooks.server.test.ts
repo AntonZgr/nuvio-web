@@ -92,6 +92,10 @@ serverServices
 				read: async () => session.read(),
 				clear: () => session.clear(),
 				readProfileId: () => session.profileId,
+				readProfileSession: () => ({
+					profileId: session.profileId,
+					pinVerified: false,
+				}),
 				createNuvioClient: () => ({ marker: "client" }),
 			}) as never,
 		"scoped",
