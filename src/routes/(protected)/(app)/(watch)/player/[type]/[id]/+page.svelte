@@ -23,7 +23,7 @@
 	import PlaybackLoading from "#lib/player/components/playback-loading.svelte";
 	import UpNextCard from "#lib/player/components/up-next-card.svelte";
 	import VideoPlayer from "#lib/player/components/video-player.svelte";
-	import { mpvSubtitles } from "#lib/player/desktop-mpv.js";
+	import { hasDesktopMpv, mpvSubtitles } from "#lib/player/desktop-mpv.js";
 	import {
 		externalPlayerHandoff,
 		prefersExternal,
@@ -270,6 +270,10 @@
 	const codecBlocked = $derived(
 		browserCanPlayCodec(videoCodec) === "unsupported",
 	);
+	const canServerTranscode = $derived(Boolean(data.serverTranscodeEnabled));
+	const browserBlocked = $derived(
+		codecBlocked && (!canServerTranscode || hasDesktopMpv()),
+	);
 
 	// Settings send streams to an external app : the not-playable screen then
 	// offers the handoff instead of mounting <video>.
@@ -284,7 +288,7 @@
 	const streamUrl = $derived(debrid.waiting ? null : (active?.url ?? null));
 	const playableSrc = $derived(
 		offlineSrc ??
-			(active && !active.notWebReady && !codecBlocked && !preferExternal
+			(active && !active.notWebReady && !browserBlocked && !preferExternal
 				? streamUrl
 				: null),
 	);
@@ -611,7 +615,7 @@
 		}),
 		blocked: () =>
 			Boolean(
-				active && (active.notWebReady || codecBlocked) && !preferExternal,
+				active && (active.notWebReady || browserBlocked) && !preferExternal,
 			),
 		ready: () => resumeKnown,
 		start: () => startTime,
@@ -623,7 +627,7 @@
 	// it. `playerLink` is null on desktop, where no player registers a URL
 	// scheme, so there the copy button is the handoff.
 	const externalLink = $derived(
-		active && (active.notWebReady || codecBlocked || preferExternal)
+		active && (active.notWebReady || browserBlocked || preferExternal)
 			? (active.url ?? active.externalUrl)
 			: null,
 	);
@@ -647,33 +651,22 @@
 			: null,
 	);
 
-	async function playExternally() {
-		if (handoff?.kind !== "copy") {
-			return;
-		}
-		try {
-			await navigator.clipboard.writeText(handoff.url);
-			copied = true;
-			toast.success(m.watch_link_copied_paste());
-			setTimeout(() => (copied = false), 2000);
-		} catch {
-			toast.error(m.watch_copy_failed());
-		}
-	}
-
 	let partyOpen = $state(false);
 	let partyRunning = $state(false);
 	let videoElement = $state<HTMLVideoElement | null>(null);
 
 	let copied = $state(false);
-	async function copyStreamLink() {
-		if (!externalLink) {
+	async function copyWithToast(
+		value: string | null | undefined,
+		message: string,
+	) {
+		if (!value) {
 			return;
 		}
 		try {
-			await navigator.clipboard.writeText(externalLink);
+			await navigator.clipboard.writeText(value);
 			copied = true;
-			toast.success(m.watch_stream_link_copied());
+			toast.success(message);
 			setTimeout(() => (copied = false), 2000);
 		} catch {
 			toast.error(m.watch_copy_failed());
@@ -797,6 +790,9 @@
         }}
         {audioRisky}
         videoRisky={videoCodec !== null}
+        serverTranscodeEnabled={canServerTranscode}
+        videoCodecBlocked={canServerTranscode && codecBlocked}
+        requestHeaders={offlineSrc ? undefined : active?.requestHeaders}
         externalUrl={active?.url ?? active?.externalUrl ?? null}
         introStart={segments?.intro?.start ?? null}
         introEnd={segments?.intro?.end ?? null}
@@ -923,13 +919,16 @@
         {:else if handoff?.kind === "copy"}
           <Button
             variant={preferExternal ? "default" : "secondary"}
-            onclick={playExternally}
+            onclick={() => copyWithToast(handoff.url, m.watch_link_copied_paste())}
           >
             <ExternalLinkIcon data-icon="inline-start" /> {m.common_play_external()}
           </Button>
         {/if}
         {#if externalLink}
-          <Button variant="ghost" onclick={copyStreamLink}>
+          <Button
+            variant="ghost"
+            onclick={() => copyWithToast(externalLink, m.watch_stream_link_copied())}
+          >
             <CopyIcon data-icon="inline-start" />
             {copied ? m.common_copied() : m.common_copy_link()}
           </Button>

@@ -4,6 +4,7 @@ import {
 	addToAllowlist,
 	removeFromAllowlist,
 	setLocked,
+	setServerTranscodeSetting,
 } from "#lib/admin/admin-data.js";
 import { adminTabSearch } from "#lib/admin/tabs.js";
 import { m } from "#lib/i18n/index.js";
@@ -33,6 +34,21 @@ export const setInstanceLock = form(
 		services
 			.get(LOGGER)
 			.warn(`Instance ${locked ? "locked" : "unlocked"}`, { by: email });
+	},
+);
+
+export const setServerTranscode = form(
+	v.object({ enabled: v.picklist(["on", "off"]) }),
+	(data) => {
+		const { email, event } = requireAdmin();
+		const services = event.locals.services;
+		const enabled = data.enabled === "on";
+		setServerTranscodeSetting(services.get(DATABASE).connect(), enabled);
+		services
+			.get(LOGGER)
+			.warn(`Server transcoding ${enabled ? "enabled" : "disabled"}`, {
+				by: email,
+			});
 	},
 );
 

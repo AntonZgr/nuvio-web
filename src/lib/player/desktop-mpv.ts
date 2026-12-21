@@ -137,6 +137,10 @@ export function desktopMpv(): DesktopMpv | null {
 	return { play, stop: () => bridge.stopMpv?.() };
 }
 
+export function hasDesktopMpv(): boolean {
+	return Boolean(desktopEngine() || desktopMpv());
+}
+
 /**
  * Whether mpv can open `url` at all: the desktop app hands it http(s), and
  * `nuvio-download:<id>/<path>`, a download in its folder that it resolves to

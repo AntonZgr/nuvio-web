@@ -1,4 +1,5 @@
 import type { RequestEvent } from "@sveltejs/kit";
+import { isServerTranscodeSettingEnabled } from "#lib/admin/admin-data.js";
 import { BuiltInBackend } from "#lib/backend/handler.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import { LocalDownloads } from "#lib/downloads/local-downloads.js";
@@ -6,6 +7,7 @@ import { LOCAL_DOWNLOADS } from "#lib/downloads/tokens.js";
 import { refreshSession } from "#lib/nuvio/backend.js";
 import { WatchParties } from "#lib/party/parties.js";
 import { PARTIES } from "#lib/party/tokens.js";
+import { resolveServerTranscodeEnabled } from "#lib/server/transcode.js";
 import { registerUserDataServices } from "#lib/userdata/server.js";
 import { dev } from "$app/env";
 import {
@@ -44,6 +46,7 @@ import {
 	NUVIO_TOKENS,
 	RATE_LIMITER,
 	REQUEST_EVENT,
+	SERVER_TRANSCODE,
 	SESSION,
 	SESSION_SECRET,
 } from "./tokens.ts";
@@ -135,6 +138,16 @@ serverServices
 					c.get(LOGGER).scoped("LocalDownloads"),
 				)
 			: null,
+	)
+	// Server-side ffmpeg transcode fallback: admin opt-in only, and off if binaries are missing.
+	.register(
+		SERVER_TRANSCODE,
+		(c) =>
+			resolveServerTranscodeEnabled(
+				isServerTranscodeSettingEnabled(c.get(DATABASE).connect()),
+				c.get(LOGGER).scoped("Transcode"),
+			),
+		"scoped",
 	)
 	.register(PARTIES, () => new WatchParties())
 	.register(

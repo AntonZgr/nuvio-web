@@ -1,5 +1,5 @@
 import type { AudioPreference } from "#lib/player/transmux-session.js";
-import { createPlayerMedia } from "./media.svelte.ts";
+import { createPlayerMedia, type FixReason } from "./media.svelte.ts";
 import { createProgressReporter } from "./progress.svelte.ts";
 import { createSilentAudioWatch } from "./silent-audio.svelte.ts";
 import type { PlayerTransportState } from "./transport-state.svelte.ts";
@@ -17,12 +17,16 @@ export function createPlaybackDiagnostics(deps: {
 	transport: PlayerTransportState;
 	audioRisky: () => boolean;
 	videoRisky: () => boolean;
+	serverTranscodeEnabled?: () => boolean;
+	videoCodecBlocked?: () => boolean;
+	requestHeaders?: () => Record<string, string> | undefined;
+	startTime?: () => number;
 	fatalError: () => string | null;
 	onLoad: () => void;
 	onFatal: (message: string) => void;
 	audioPreference: () => AudioPreference;
-	/** Swaps the source to the in-browser fix : see `media.fix`. */
-	tryFix: (reason: "probe" | "silent") => Promise<boolean>;
+	/** Swaps the source to the in-browser or server fix : see `media.fix`. */
+	tryFix: (reason: FixReason) => Promise<boolean>;
 	onProgress: () => ((position: number, duration: number) => void) | undefined;
 }) {
 	// Before the media: its flush on a source change must run while the
@@ -41,6 +45,11 @@ export function createPlaybackDiagnostics(deps: {
 		onLoad: deps.onLoad,
 		onFatal: deps.onFatal,
 		audioPreference: deps.audioPreference,
+		audioRisky: deps.audioRisky,
+		serverTranscodeEnabled: deps.serverTranscodeEnabled,
+		videoCodecBlocked: deps.videoCodecBlocked,
+		requestHeaders: deps.requestHeaders,
+		startTime: deps.startTime,
 	});
 
 	const silentAudio = createSilentAudioWatch({
@@ -64,6 +73,10 @@ export function createPlaybackDiagnostics(deps: {
 		video: deps.video,
 		videoRisky: deps.videoRisky,
 		blocked: () => Boolean(deps.fatalError()),
+		tryFix: () =>
+			deps.serverTranscodeEnabled?.()
+				? deps.tryFix("video")
+				: Promise.resolve(false),
 	});
 
 	return { media, progress, silentAudio, videoDecode };

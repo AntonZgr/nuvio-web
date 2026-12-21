@@ -16,6 +16,7 @@
 	import { createPlayerController } from "#lib/player/state/controller.svelte.js";
 	import { createPlaybackDiagnostics } from "#lib/player/state/diagnostics.svelte.js";
 	import { createInfoOverlayController } from "#lib/player/state/info-overlay.svelte.js";
+	import type { FixReason } from "#lib/player/state/media.svelte.js";
 	import { createMediaSession } from "#lib/player/state/media-session.svelte.js";
 	import { createPlaybackMilestones } from "#lib/player/state/milestones.svelte.js";
 	import { createMobilePlayback } from "#lib/player/state/mobile.svelte.js";
@@ -25,7 +26,6 @@
 	import { createTouchGestures } from "#lib/player/state/touch-gestures.svelte.js";
 	import { createVolumeBoost } from "#lib/player/state/volume-boost.svelte.js";
 	import { delayLabel } from "#lib/player/subtitles.js";
-	import type { TransmuxReason } from "#lib/player/transmux-session.js";
 	import type { VideoPlayerProps } from "#lib/player/types.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
 	import { subtitleFontSize } from "#lib/settings/ui-settings.js";
@@ -63,6 +63,9 @@
 		onPlaybackSettings,
 		audioRisky = false,
 		videoRisky = false,
+		serverTranscodeEnabled = false,
+		videoCodecBlocked = false,
+		requestHeaders,
 		externalUrl = null,
 		introStart = null,
 		introEnd = null,
@@ -192,6 +195,10 @@
 			transport,
 			audioRisky: () => audioRisky,
 			videoRisky: () => videoRisky,
+			serverTranscodeEnabled: () => serverTranscodeEnabled,
+			videoCodecBlocked: () => videoCodecBlocked,
+			requestHeaders: () => requestHeaders,
+			startTime: () => startTime,
 			fatalError: () => fatalError,
 			onLoad: resetForNewSource,
 			onFatal: (message) => {
@@ -222,7 +229,7 @@
 	// The in-browser fix for a file this browser can't play as is. The swap
 	// shows the stream loader, which says so when the audio is being converted.
 	let convertingAudio = $state(false);
-	async function fixSource(reason: TransmuxReason) {
+	async function fixSource(reason: FixReason) {
 		const fixed = await media.fix(reason);
 		if (fixed) {
 			transport.loading = true;
@@ -230,6 +237,25 @@
 		}
 		return fixed;
 	}
+
+	$effect(() => {
+		if (!(src && video && serverTranscodeEnabled && videoCodecBlocked)) {
+			return;
+		}
+		const targetSrc = src;
+		untrack(() => {
+			if (media.fixing) {
+				return;
+			}
+			void fixSource("video").then((fixed) => {
+				if (!(fixed || media.fixing) && src === targetSrc && !fatalError) {
+					fatalError = m.player_error_unsupported();
+					transport.loading = false;
+					onUnplayable?.(transport.currentTime || startTime);
+				}
+			});
+		});
+	});
 
 	// Subtitle files are fetched + converted to WebVTT in the browser, on
 	// demand : never proxied through the server.

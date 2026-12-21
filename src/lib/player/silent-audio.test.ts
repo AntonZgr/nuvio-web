@@ -203,4 +203,17 @@ describe("evaluateAudioTick", () => {
 			}),
 		).toEqual({ kind: "continue" });
 	});
+
+	it("flags codec instead of no-track when counters stay 0 on an audioRisky stream without transmux", () => {
+		expect(
+			evaluateAudioTick({
+				...base,
+				haveCounters: true,
+				samples: noTrackSeries,
+				audioRisky: true,
+				audioPlanned: false,
+				reported: null,
+			}),
+		).toEqual({ kind: "flag", issue: "codec" });
+	});
 });

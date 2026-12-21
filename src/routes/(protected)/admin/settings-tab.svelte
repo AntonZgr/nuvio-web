@@ -1,6 +1,7 @@
 <script lang="ts">
 	import AlertCircleIcon from "@lucide/svelte/icons/alert-circle";
 	import CheckCircleIcon from "@lucide/svelte/icons/check-circle-2";
+	import FilmIcon from "@lucide/svelte/icons/film";
 	import LockIcon from "@lucide/svelte/icons/lock";
 	import MailIcon from "@lucide/svelte/icons/mail";
 	import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
@@ -27,16 +28,21 @@
 		saveSmtpSettings,
 		sendTestEmail,
 		setInstanceLock,
+		setServerTranscode,
 	} from "./admin.remote.ts";
 
 	let {
 		locked,
+		serverTranscodeEnabled,
+		ffmpegAvailable,
 		allowlist,
 		admins,
 		smtp,
 		smtpReady,
 	}: {
 		locked: boolean;
+		serverTranscodeEnabled: boolean;
+		ffmpegAvailable: boolean;
 		allowlist: AllowlistEntry[];
 		admins: string[];
 		smtp: SmtpSettingsView | null;
@@ -314,6 +320,55 @@
             </p>
           {/if}
         </form>
+      {/if}
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root class="border border-foreground/10">
+    <Card.Header>
+      <Card.Title class="flex items-center gap-3"><IconChip icon={FilmIcon} />{m.admin_transcode()}</Card.Title>
+      <Card.Description>
+        {m.admin_transcode_description()}
+      </Card.Description>
+    </Card.Header>
+    <Card.Content class="flex flex-col gap-4">
+      <div
+        class="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4 {serverTranscodeEnabled && ffmpegAvailable
+          ? 'border-primary/30 bg-primary/8'
+          : 'border-foreground/10'}"
+      >
+        <span class="flex flex-col gap-0.5">
+          <span class="flex items-center gap-2 text-sm font-medium">
+            <FilmIcon class="size-4 {serverTranscodeEnabled && ffmpegAvailable ? 'text-primary' : ''}" />
+            {serverTranscodeEnabled ? m.admin_transcode_on() : m.admin_transcode_off()}
+          </span>
+          <span class="text-xs text-muted-foreground">
+            {serverTranscodeEnabled
+              ? m.admin_transcode_on_summary()
+              : m.admin_transcode_off_summary()}
+          </span>
+        </span>
+        <form {...setServerTranscode}>
+          <input
+            {...setServerTranscode.fields.enabled.as("hidden", serverTranscodeEnabled ? "off" : "on")}
+          />
+          <Button
+            type="submit"
+            variant={serverTranscodeEnabled ? "outline" : "default"}
+            disabled={!ffmpegAvailable && !serverTranscodeEnabled}
+          >
+            {serverTranscodeEnabled ? m.admin_transcode_disable() : m.admin_transcode_enable()}
+          </Button>
+        </form>
+      </div>
+
+      {#if !ffmpegAvailable}
+        <Alert.Root>
+          <AlertCircleIcon />
+          <Alert.Description>
+            {m.admin_transcode_missing_ffmpeg()}
+          </Alert.Description>
+        </Alert.Root>
       {/if}
     </Card.Content>
   </Card.Root>

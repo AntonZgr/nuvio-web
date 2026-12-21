@@ -47,6 +47,13 @@
 	// `breakvideo` also flags the codec as risky so the watchdog's short fuse
 	// fires within the sample clip's runtime.
 	const videoRisky = $derived(Boolean(page.url.searchParams.get("breakvideo")));
+	const audioRisky = $derived(Boolean(page.url.searchParams.get("audiorisky")));
+	const serverTranscodeEnabled = $derived(
+		Boolean(page.url.searchParams.get("transcode")),
+	);
+	const videoCodecBlocked = $derived(
+		Boolean(page.url.searchParams.get("videoBlocked")),
+	);
 	// `?audiolang=fr`, `?audio=1`, `?boost=2` : the audio language wanted, and the
 	// audio track and boost a reload restores.
 	const audioLanguages = $derived(
@@ -143,7 +150,10 @@
     subheading="dev only"
     startTime={start}
     {externalUrl}
+    {audioRisky}
     {videoRisky}
+    {serverTranscodeEnabled}
+    {videoCodecBlocked}
     {audioLanguages}
     {initialAudioTrack}
     {initialBoost}

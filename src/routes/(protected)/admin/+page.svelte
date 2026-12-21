@@ -117,6 +117,8 @@
     <Tabs.Content value="settings">
       <SettingsTab
         locked={data.locked}
+        serverTranscodeEnabled={data.serverTranscodeEnabled}
+        ffmpegAvailable={data.ffmpegAvailable}
         allowlist={data.allowlist}
         admins={data.admins}
         smtp={smtp.current}
