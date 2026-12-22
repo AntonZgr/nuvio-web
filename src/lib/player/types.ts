@@ -73,6 +73,12 @@ export interface VideoPlayerProps {
 	audioRisky?: boolean;
 	/** The stream label hints at a video codec the browser can't decode. */
 	videoRisky?: boolean;
+	/** Admin enabled server-side ffmpeg transcode fallback in /admin Settings. */
+	serverTranscodeEnabled?: boolean;
+	/** Browser probe already confirmed the stream's video codec won't decode natively. */
+	videoCodecBlocked?: boolean;
+	/** Addon-supplied headers (`behaviorHints.proxyHeaders.request`) for server fallback. */
+	requestHeaders?: Record<string, string>;
 	/** Direct stream URL for the external-player handoff on a fatal error. */
 	externalUrl?: string | null;
 	/** Intro window in seconds (from TheIntroDB) : drives "Skip intro". */

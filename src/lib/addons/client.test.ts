@@ -169,6 +169,50 @@ describe("getCatalog", () => {
 		).getCatalog({ type: "movie", id: "top" });
 		expect(result?.metas).toEqual([]);
 	});
+
+	it("fetches unlisted source catalogs on a named addon only when allowUnlisted is set", async () => {
+		const noCatalogResource = installed({
+			baseUrl: "https://meta-only.example",
+			manifest: manifest({ id: "org.meta", resources: ["meta"] }),
+		});
+		const c = client(
+			[installed(), noCatalogResource],
+			fetchStub([
+				[
+					"one.example/catalog/movie/mdblist.70658.json",
+					{ metas: [{ id: "tt9", type: "movie", name: "Netflix Pick" }] },
+				],
+			]),
+		);
+
+		expect(
+			await c.getCatalog({ type: "movie", id: "mdblist.70658" }, "org.one"),
+		).toBeNull();
+		expect(
+			await c.getCatalog(
+				{ type: "movie", id: "mdblist.70658", allowUnlisted: true },
+				"missing",
+			),
+		).toBeNull();
+		expect(
+			await c.getCatalog(
+				{ type: "movie", id: "mdblist.70658", allowUnlisted: true },
+				"org.meta",
+			),
+		).toBeNull();
+
+		const result = await c.getCatalog(
+			{ type: "movie", id: "mdblist.70658", allowUnlisted: true },
+			"org.one",
+		);
+		expect(result?.metas).toEqual([
+			{ id: "tt9", type: "movie", name: "Netflix Pick", genres: [] },
+		]);
+		expect(result?.from.catalog).toEqual({
+			type: "movie",
+			id: "mdblist.70658",
+		});
+	});
 });
 
 describe("getMeta", () => {
@@ -446,6 +490,92 @@ describe("getMeta", () => {
 		expect(result?.meta.writer).toEqual(["Hampton"]);
 	});
 
+	it("normalizes app_extras cast/crew and derives flat cast when absent", async () => {
+		const result = await client(
+			[installed()],
+			fetchStub([
+				[
+					"/meta/",
+					{
+						meta: {
+							id: "tt0071154",
+							type: "movie",
+							name: "Appassionata",
+							app_extras: {
+								cast: [
+									{
+										name: "Keanu Reeves",
+										character: "Jack Traven",
+										photo:
+											"https://image.tmdb.org/t/p/w276_and_h350_face/reeves.jpg",
+										tmdbId: 6384,
+									},
+									{
+										name: "Keanu Reeves",
+										character: "Duplicate",
+										tmdbId: 6384,
+									},
+									{
+										name: "Bad Photo",
+										photo: "javascript:alert(1)",
+										tmdbId: -1,
+									},
+									null as never,
+									{ name: "   " },
+								],
+								directors: [{ name: "Gianluigi Calderone", tmdbId: 592_210 }],
+								writers: [{ name: "Graham Yost", tmdbId: 123 }],
+							},
+							credits: [
+								{ id: "tt0111257", type: "movie", name: "Speed" },
+								{ id: "tt0111257", type: "movie", name: "Speed" },
+							],
+						},
+					},
+				],
+			]),
+		).getMeta("movie", "tt0071154");
+
+		expect(result?.meta.cast).toEqual(["Keanu Reeves", "Bad Photo"]);
+		expect(result?.meta.director).toEqual(["Gianluigi Calderone"]);
+		expect(result?.meta.writer).toEqual(["Graham Yost"]);
+		expect(result?.meta.credits).toHaveLength(1);
+		expect(result?.meta.app_extras?.cast).toEqual([
+			{
+				name: "Keanu Reeves",
+				character: "Jack Traven",
+				photo: "https://image.tmdb.org/t/p/w276_and_h350_face/reeves.jpg",
+				tmdbId: 6384,
+			},
+			{
+				name: "Bad Photo",
+				character: null,
+				photo: null,
+				tmdbId: null,
+			},
+		]);
+
+		const emptyExtras = await client(
+			[installed()],
+			fetchStub([
+				[
+					"/meta/",
+					{
+						meta: {
+							id: "tt2",
+							type: "movie",
+							name: "Empty Extras",
+							app_extras: { cast: [], directors: [], writers: [] },
+						},
+					},
+				],
+			]),
+		).getMeta("movie", "tt2");
+		expect(emptyExtras?.meta.cast).toEqual([]);
+		expect(emptyExtras?.meta.director).toEqual([]);
+		expect(emptyExtras?.meta.writer).toEqual([]);
+	});
+
 	it("normalizes episodes: name→title, number→episode, imdbRating→rating", async () => {
 		const result = await client(
 			[installed()],
@@ -480,6 +610,65 @@ describe("getMeta", () => {
 			released: "2020",
 		});
 		expect(videos[2]).toMatchObject({ title: "Episode", rating: undefined });
+	});
+
+	it("normalizes and deduplicates collection.sources while dropping malformed entries", async () => {
+		const addon = installed({
+			manifest: manifest({ types: ["movie", "collection"] }),
+		});
+		const result = await client(
+			[addon],
+			fetchStub([
+				[
+					"/meta/",
+					{
+						meta: {
+							id: "aiom.collection:1",
+							type: "collection",
+							name: "Netflix",
+							collection: {
+								sources: [
+									null,
+									{ type: "", catalogId: "bad" },
+									{
+										type: "movie",
+										catalogId: "  mdblist.70658 ",
+										name: " Top Movies ",
+									},
+									{ type: "movie", catalogId: "mdblist.70658", name: "Dup" },
+									{ type: "series", catalogId: "mdblist.70651" },
+								],
+							},
+						},
+					},
+				],
+			]),
+		).getMeta("collection", "aiom.collection:1");
+
+		expect(result?.meta.collection).toEqual({
+			sources: [
+				{ type: "movie", catalogId: "mdblist.70658", name: "Top Movies" },
+				{ type: "series", catalogId: "mdblist.70651" },
+			],
+		});
+
+		const emptyCollection = await client(
+			[addon],
+			fetchStub([
+				[
+					"/meta/",
+					{
+						meta: {
+							id: "aiom.collection:2",
+							type: "collection",
+							name: "Empty",
+							collection: { sources: "bad" },
+						},
+					},
+				],
+			]),
+		).getMeta("collection", "aiom.collection:2");
+		expect(emptyCollection?.meta.collection).toBeUndefined();
 	});
 });
 

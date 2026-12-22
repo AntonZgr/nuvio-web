@@ -1,8 +1,10 @@
 import { pooledMap } from "#lib/core/pool.js";
+import { httpUrlOrNull } from "#lib/core/url.js";
 import { readJsonCapped, safeFetch } from "#lib/server/safe-fetch.js";
 import type { Cache } from "#lib/services/cache.service.js";
 import type { Logger } from "#lib/services/index.js";
 import { addonCacheKey } from "./cache-key.ts";
+import { normalizeCollection } from "./collection.ts";
 
 // Cap on simultaneous upstream addon requests during a fan-out : keeps a
 // many-addon profile from bursting well past a sane per-user request rate.
@@ -46,6 +48,8 @@ import type {
 	AddonResourceName,
 	CatalogQuery,
 	Meta,
+	MetaAppExtras,
+	MetaCastMember,
 	MetaPreview,
 	MetaVideo,
 	ResourceExtra,
@@ -252,17 +256,108 @@ function peopleFromLinks(links: Meta["links"], category: string): string[] {
 	];
 }
 
+function normalizeCastMembers(raw: unknown): MetaCastMember[] {
+	const list = asArray<unknown>(raw)
+		.map((entry): MetaCastMember | null => {
+			if (!entry || typeof entry !== "object") {
+				return null;
+			}
+			const item = entry as {
+				name?: unknown;
+				character?: unknown;
+				photo?: unknown;
+				tmdbId?: unknown;
+			};
+			const name = typeof item.name === "string" ? item.name.trim() : "";
+			if (!name) {
+				return null;
+			}
+			const character =
+				typeof item.character === "string" && item.character.trim()
+					? item.character.trim()
+					: null;
+			const photo =
+				typeof item.photo === "string" ? httpUrlOrNull(item.photo) : null;
+			const tmdbId =
+				typeof item.tmdbId === "number" &&
+				Number.isInteger(item.tmdbId) &&
+				item.tmdbId > 0
+					? item.tmdbId
+					: null;
+			return { name, character, photo, tmdbId };
+		})
+		.filter((entry): entry is MetaCastMember => entry !== null);
+
+	return uniqueBy(list, (member) =>
+		member.tmdbId ? `tmdb:${member.tmdbId}` : member.name.toLowerCase(),
+	);
+}
+
+function normalizeAppExtras(raw: unknown): MetaAppExtras | undefined {
+	if (!raw || typeof raw !== "object") {
+		return undefined;
+	}
+	const obj = raw as {
+		cast?: unknown;
+		directors?: unknown;
+		writers?: unknown;
+	};
+	const cast = normalizeCastMembers(obj.cast);
+	const directors = normalizeCastMembers(obj.directors);
+	const writers = normalizeCastMembers(obj.writers);
+	if (cast.length === 0 && directors.length === 0 && writers.length === 0) {
+		return undefined;
+	}
+	return {
+		...(cast.length > 0 ? { cast } : {}),
+		...(directors.length > 0 ? { directors } : {}),
+		...(writers.length > 0 ? { writers } : {}),
+	};
+}
+
+function firstNonEmptyList(...lists: string[][]): string[] {
+	for (const list of lists) {
+		if (list.length > 0) {
+			return list;
+		}
+	}
+	return [];
+}
+
 function normalizeMeta(raw: Meta): Meta {
 	const links = raw.links;
 	const cast = stringList(raw.cast);
 	const director = stringList(raw.director);
 	const writer = stringList(raw.writer);
+	const appExtras = normalizeAppExtras(raw.app_extras);
+	const credits = Array.isArray(raw.credits)
+		? uniqueBy(
+				asArray<MetaPreview>(raw.credits).map(normalizePreview),
+				(credit) => `${credit.type}:${credit.id}`,
+			)
+		: undefined;
+	const collection = normalizeCollection(raw.collection);
 	return {
 		...raw,
 		genres: stringList(raw.genres),
-		cast: cast.length ? cast : peopleFromLinks(links, "Cast"),
-		director: director.length ? director : peopleFromLinks(links, "Directors"),
-		writer: writer.length ? writer : peopleFromLinks(links, "Writers"),
+		cast: firstNonEmptyList(
+			cast,
+			peopleFromLinks(links, "Cast"),
+			appExtras?.cast?.map((member) => member.name) ?? [],
+		),
+		director: firstNonEmptyList(
+			director,
+			peopleFromLinks(links, "Directors"),
+			appExtras?.directors?.map((member) => member.name) ?? [],
+		),
+		writer: firstNonEmptyList(
+			writer,
+			peopleFromLinks(links, "Writers"),
+			appExtras?.writers?.map((member) => member.name) ?? [],
+		),
+		...(appExtras ? { app_extras: appExtras } : {}),
+		...(credits ? { credits } : {}),
+		...(collection ? { collection } : { collection: undefined }),
 		videos: uniqueBy(
 			asArray<
 				MetaVideo & { name?: string; number?: number; description?: string }
@@ -333,12 +428,32 @@ export class AddonClient {
 		this.cache = cache;
 	}
 
+	private unlistedCatalogRef(
+		addonId: string,
+		type: string,
+		id: string,
+	): CatalogRef | undefined {
+		const addon = this.registry.findAddon(addonId);
+		if (!addon) {
+			return undefined;
+		}
+		const servesCatalog = addon.manifest.resources.some(
+			(entry) => (typeof entry === "string" ? entry : entry.name) === "catalog",
+		);
+		return servesCatalog
+			? { addon, addonId, catalog: { type, id } }
+			: undefined;
+	}
+
 	async getCatalog(
 		query: CatalogQuery,
 		addonId?: string,
 	): Promise<{ metas: MetaPreview[]; from: CatalogRef } | null> {
 		const ref = addonId
-			? this.registry.findCatalog(addonId, query.type, query.id)
+			? (this.registry.findCatalog(addonId, query.type, query.id) ??
+				(query.allowUnlisted
+					? this.unlistedCatalogRef(addonId, query.type, query.id)
+					: undefined))
 			: this.registry
 					.catalogs()
 					.find(
@@ -381,14 +496,19 @@ export class AddonClient {
 	async getMeta(
 		type: string,
 		id: string,
+		addonId?: string,
 	): Promise<{ meta: Meta; addon: InstalledAddon } | null> {
 		// Every provider starts at once, then they are awaited in registry order:
 		// the answer is the highest-priority provider with a meta, and it lands
 		// the moment that provider does, not when the slowest one gives up (up
 		// to the 15 s timeout). A failure just hands priority to the next one,
 		// and so does a meta for a different title than the one asked for; that
-		// one is kept only as a last resort.
-		const providers = this.registry.providersFor("meta", type, id);
+		// one is kept only as a last resort. When `addonId` is set, only that
+		// specific installed addon is queried (bypassing higher-priority addons
+		// like Cinemeta).
+		const providers = this.registry
+			.providersFor("meta", type, id)
+			.filter((addon) => !addonId || this.registry.idOf(addon) === addonId);
 		const pending = providers.map((addon) =>
 			this.request(addon, { resource: "meta", type, id }).catch(() => null),
 		);

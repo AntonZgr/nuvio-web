@@ -9,11 +9,13 @@
 		loading = false,
 		skeletonCount = 12,
 		preload = "hover",
+		showRole = false,
 	}: {
 		items: MetaPreview[];
 		loading?: boolean;
 		skeletonCount?: number;
 		preload?: "hover" | "tap";
+		showRole?: boolean;
 	} = $props();
 </script>
 
@@ -24,7 +26,7 @@
 		<div
 			in:fly={reduced({ y: 10, duration: 240, delay: Math.min(i, 17) * 20 })}
 		>
-			<MediaPoster {item} {preload} class="content-auto" />
+			<MediaPoster {item} {preload} {showRole} class="content-auto" />
 		</div>
 	{/each}
 	{#if loading}

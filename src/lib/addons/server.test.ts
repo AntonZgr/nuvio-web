@@ -90,6 +90,14 @@ vi.mock("./catalog-queries.ts", () => ({
 		meta: { id, type },
 		addonName: "One",
 	})),
+	collectionMeta: vi.fn(
+		async (_c: unknown, _r: unknown, type: string, id: string) => ({
+			meta: { id, type },
+			addonName: "One",
+			addonId: "org.one",
+		}),
+	),
+	collectionRowSlots: vi.fn(async () => [{ marker: "collection" }]),
 	addonDirectory: vi.fn(async (_c: unknown, _r: unknown, urls: string[]) => ({
 		sources: [],
 		addons: urls,
@@ -104,6 +112,8 @@ import {
 	addonDetails,
 	addonDirectory,
 	catalogPage,
+	collectionBatch,
+	collectionMeta,
 	getAddonClient,
 	getRegistry,
 	homeCatalogRows,
@@ -384,6 +394,14 @@ describe("request-scoped wrappers", () => {
 			meta: { id: "tt1", type: "movie" },
 			addonName: "One",
 		});
+		expect(await collectionMeta("collection", "col:1")).toEqual({
+			meta: { id: "col:1", type: "collection" },
+			addonName: "One",
+			addonId: "org.one",
+		});
+		expect(
+			await collectionBatch("org.one", [{ type: "movie", catalogId: "m1" }]),
+		).toEqual([{ marker: "collection" }]);
 
 		// The saved home layout reaches the query as its third argument.
 		expect(vi.mocked(queries.homeCatalogRows).mock.calls[0][2]).toEqual({
@@ -398,6 +416,8 @@ describe("request-scoped wrappers", () => {
 			queries.similarToTitle,
 			queries.catalogPage,
 			queries.titleMeta,
+			queries.collectionMeta,
+			queries.collectionRowSlots,
 		]) {
 			expect(query).toHaveBeenCalledTimes(1);
 			expect(vi.mocked(query).mock.calls[0][0]).toBeInstanceOf(AddonClient);

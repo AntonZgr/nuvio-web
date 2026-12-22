@@ -15,7 +15,12 @@ import {
 	type LoadFailure,
 	loadFailure,
 } from "./registry.ts";
-import type { AddonManifest, Meta, MetaPreview } from "./types.ts";
+import type {
+	AddonManifest,
+	Meta,
+	MetaCollectionSource,
+	MetaPreview,
+} from "./types.ts";
 
 export { requireProfile };
 
@@ -195,6 +200,7 @@ export async function getAddonClient(): Promise<{
 
 export type {
 	CatalogSelector,
+	CollectionRowSlot,
 	HomeRow,
 	HomeRowSlot,
 } from "./catalog-queries.ts";
@@ -262,6 +268,22 @@ export async function titleMeta(
 ): Promise<{ meta: Meta; addonName: string } | null> {
 	const { client } = await getAddonClient();
 	return queries.titleMeta(client, type, id);
+}
+
+export async function collectionMeta(
+	type: string,
+	id: string,
+): Promise<{ meta: Meta; addonName: string; addonId: string } | null> {
+	const { client, registry } = await getAddonClient();
+	return queries.collectionMeta(client, registry, type, id);
+}
+
+export async function collectionBatch(
+	addonId: string,
+	sources: MetaCollectionSource[],
+): Promise<queries.CollectionRowSlot[]> {
+	const { client } = await getAddonClient();
+	return queries.collectionRowSlots(client, addonId, sources);
 }
 
 export interface InstalledAddonRow {

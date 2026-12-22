@@ -17,6 +17,7 @@
 	import { toast } from "svelte-sonner";
 	import ScrollRail from "#lib/components/layout/scroll-rail.svelte";
 	import CastRow from "#lib/components/media/cast-row.svelte";
+	import CollectionHub from "#lib/components/media/collection-hub.svelte";
 	import MediaHero, {
 		heroPrimary,
 		heroSecondary,
@@ -39,6 +40,7 @@
 		episodeLabel,
 		randomEpisode,
 	} from "#lib/watch/episodes.js";
+	import { castMembersFromMeta, personRoutePath } from "#lib/watch/person.js";
 	import { lastPlayed, playbackHandoff } from "#lib/watch/playback.svelte.js";
 	import {
 		parseVideoId,
@@ -88,14 +90,21 @@
 		.split(/(@@type@@|@@id@@)/);
 	const libraryQuery = libraryIds();
 	const meta = $derived(metaStream.current?.meta);
+	const addonName = $derived(metaStream.current?.addonName ?? null);
+	const addonId = $derived(metaStream.current?.addonId ?? "");
+	const isCollection = $derived(
+		type === "collection" || Boolean(meta?.collection?.sources?.length),
+	);
 	const progressStream = streamed(() => data.progress, {});
 	const progress = $derived(
-		sync.authoritative
-			? titleProgressFor(sync.progress, type, id, {
-					videos: meta?.videos,
-					history: sync.history,
-				})
-			: progressStream.current,
+		isCollection
+			? {}
+			: sync.authoritative
+				? titleProgressFor(sync.progress, type, id, {
+						videos: meta?.videos,
+						history: sync.history,
+					})
+				: progressStream.current,
 	);
 
 	// A non-reactive-in-template mirror of `meta`: only ever set to a real object,
@@ -116,9 +125,10 @@
 	});
 
 	const inLibrary = $derived(
-		sync.authoritative
-			? sync.isInLibrary(contentType, id)
-			: (libraryQuery.current ?? []).includes(id),
+		!isCollection &&
+			(sync.authoritative
+				? sync.isInLibrary(contentType, id)
+				: (libraryQuery.current ?? []).includes(id)),
 	);
 
 	const trailers = $derived(meta?.trailerStreams ?? []);
@@ -222,9 +232,11 @@
 	}
 
 	const ctaVideoId = $derived(
-		contentType === "movie"
-			? id
-			: (resumeEpisode?.id ?? firstEpisode?.id ?? null),
+		isCollection
+			? null
+			: contentType === "movie"
+				? id
+				: (resumeEpisode?.id ?? firstEpisode?.id ?? null),
 	);
 
 	// Flips once the page has settled on its CTA target : the query below then
@@ -257,7 +269,7 @@
 	const imdbId = $derived(/^tt\d+$/.test(id) ? id : null);
 
 	const providersQuery = $derived(
-		meta
+		meta && !isCollection
 			? watchProviders({
 					title: meta.name,
 					year: releaseYear,
@@ -445,6 +457,13 @@
                 </div>
             </div>
         </div>
+    {:else if stableMeta && isCollection}
+        <CollectionHub
+            meta={stableMeta}
+            {addonName}
+            {addonId}
+            initialSlots={data.collectionSlots}
+        />
     {:else if stableMeta}
         {@const details = stableMeta}
         <MediaHero
@@ -722,12 +741,16 @@
                 </div>
             {/if}
 
-            {#if details.cast?.length}
+            {#if details.cast?.length || details.app_extras?.cast?.length}
+                {@const castMembers = castMembersFromMeta(details).slice(0, 18)}
                 <div class="flex flex-col gap-3">
                     <h2 class="text-xl font-semibold tracking-tight">
                         {m.common_cast()}
                     </h2>
-                    <CastRow names={details.cast.slice(0, 18)} />
+                    <CastRow
+                        members={castMembers}
+                        from={{ type: details.type, id: details.id }}
+                    />
                 </div>
             {/if}
 
@@ -740,8 +763,14 @@
                             >
                                 {m.credits_director()}
                             </p>
-                            <p class="mt-1 text-foreground/90">
-                                {details.director.join(", ")}
+                            <p class="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 text-foreground/90">
+                                {#each details.director as name, idx (name)}
+                                    {@const crew = details.app_extras?.directors?.find((d) => d.name.toLowerCase() === name.toLowerCase())}
+                                    <a
+                                        href={resolve(personRoutePath({ tmdbId: crew?.tmdbId, name, preferCrew: true, from: { type: details.type, id: details.id } }))}
+                                        class="underline-offset-4 hover:text-primary hover:underline"
+                                    >{name}</a>{#if idx < details.director.length - 1}<span>,</span>{/if}
+                                {/each}
                             </p>
                         </div>
                     {/if}
@@ -752,8 +781,14 @@
                             >
                                 {m.credits_writer()}
                             </p>
-                            <p class="mt-1 text-foreground/90">
-                                {details.writer.slice(0, 3).join(", ")}
+                            <p class="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 text-foreground/90">
+                                {#each details.writer.slice(0, 3) as name, idx (name)}
+                                    {@const crew = details.app_extras?.writers?.find((w) => w.name.toLowerCase() === name.toLowerCase())}
+                                    <a
+                                        href={resolve(personRoutePath({ tmdbId: crew?.tmdbId, name, preferCrew: true, from: { type: details.type, id: details.id } }))}
+                                        class="underline-offset-4 hover:text-primary hover:underline"
+                                    >{name}</a>{#if idx < Math.min(details.writer.length, 3) - 1}<span>,</span>{/if}
+                                {/each}
                             </p>
                         </div>
                     {/if}

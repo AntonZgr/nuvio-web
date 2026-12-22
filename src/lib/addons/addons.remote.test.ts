@@ -16,6 +16,7 @@ const { state } = vi.hoisted(() => ({
 		})),
 		fetchManifest: vi.fn(),
 		catalogPage: vi.fn(),
+		collectionBatch: vi.fn(),
 		titleMeta: vi.fn(),
 		similarToTitle: vi.fn(),
 		warn: vi.fn(),
@@ -65,6 +66,7 @@ vi.mock("./server.ts", () => ({
 	getRegistry: async () => ({ registry: state.registry, errors: state.errors }),
 	invalidateRegistry: state.invalidateRegistry,
 	catalogPage: state.catalogPage,
+	collectionBatch: state.collectionBatch,
 	titleMeta: state.titleMeta,
 	similarToTitle: state.similarToTitle,
 }));
@@ -74,6 +76,7 @@ import {
 	browseCatalog,
 	getMeta,
 	installedAddons,
+	loadCollectionRows,
 	previewAddon,
 	saveAddons,
 	similarTitles,
@@ -288,6 +291,33 @@ describe("pass-through queries", () => {
 		).toEqual({ metas: [{ id: "tt2" }] });
 		expect(state.similarToTitle).toHaveBeenCalledWith("movie", "tt1", [
 			"Drama",
+		]);
+	});
+
+	it("loadCollectionRows awaits each streamed collection slot", async () => {
+		state.collectionBatch.mockResolvedValue([
+			{
+				type: "movie",
+				catalogId: "m1",
+				title: "Movies",
+				metas: Promise.resolve([{ id: "tt1", type: "movie", name: "M" }]),
+			},
+		]);
+		expect(
+			await loadCollectionRows({
+				addonId: "aio",
+				sources: [{ type: "movie", catalogId: "m1", name: "Movies" }],
+			}),
+		).toEqual([
+			{
+				type: "movie",
+				catalogId: "m1",
+				title: "Movies",
+				metas: [{ id: "tt1", type: "movie", name: "M" }],
+			},
+		]);
+		expect(state.collectionBatch).toHaveBeenCalledWith("aio", [
+			{ type: "movie", catalogId: "m1", name: "Movies" },
 		]);
 	});
 });

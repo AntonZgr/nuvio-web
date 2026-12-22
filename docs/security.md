@@ -110,6 +110,20 @@ writes a download anywhere, so a hosted instance can't be made to fill its disk.
   record names, a plain name inside that folder, so the page can't point mpv at
   any other file on the computer.
 
+## Server-side transcoding (opt-in)
+
+By default, the app keeps streamed media in the browser or hands it off to a
+player on the user's device, and `/api/player/transcode*` returns `404` before
+parsing requests or touching upstream URLs. When an admin enables **Server-side
+transcoding** in `/admin` **Settings** with `ffmpeg`/`ffprobe` available:
+
+- Only signed-in users may create, delete, or read transcode sessions, and
+  sessions are scoped to the creator's account.
+- Source URLs pass the same SSRF guard (`http`/`https` only, loopback and
+  link-local addresses refused, redirects re-validated) before probing.
+- Streams remuxed/transcoded to fragmented MP4 are piped directly to the client
+  without retaining media files on disk.
+
 ## Response headers
 
 Every response carries:

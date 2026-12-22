@@ -1,4 +1,8 @@
-import { isLocked, listAllowlist } from "#lib/admin/admin-data.js";
+import {
+	isLocked,
+	isServerTranscodeSettingEnabled,
+	listAllowlist,
+} from "#lib/admin/admin-data.js";
 import { pullBackendRequests } from "#lib/admin/backends-data.js";
 import {
 	activePerDay,
@@ -11,6 +15,7 @@ import {
 } from "#lib/admin/stats-data.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import { requireAdmin } from "#lib/server/guards.js";
+import { probeFfmpegBinaries } from "#lib/server/transcode.js";
 import { ADMIN_NOTIFICATIONS } from "#lib/services/admin-notifier.service.js";
 import { ADMIN, DATABASE, LOGGER } from "#lib/services/index.js";
 import type { Logger } from "#lib/services/logger.service.js";
@@ -39,6 +44,8 @@ export const load: PageServerLoad = () => {
 	const logger = services.get(LOGGER).scoped("Admin");
 	return {
 		locked: isLocked(db),
+		serverTranscodeEnabled: isServerTranscodeSettingEnabled(db),
+		ffmpegAvailable: probeFfmpegBinaries(),
 		allowlist: listAllowlist(db),
 		admins: [...services.get(ADMIN).emails],
 		overview: deferred(logger, "overview", () => statsOverview(db), null),

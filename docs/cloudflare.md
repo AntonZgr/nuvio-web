@@ -158,6 +158,14 @@ and the cache lives in the object's memory.
   five wrong tries is what protects it.
 - **Server downloads** (`NUVIO_DOWNLOADS_DIR`) are the desktop app's and don't
   exist here; downloads in the browser work as usual.
+- **Server-side transcoding** (the ffmpeg fallback for streams the browser
+  can't play) needs ffmpeg processes, which a Worker can't start: the admin
+  switch stays disabled ("ffmpeg not found") and the player keeps its in-browser
+  paths. It would not fit the Free plan anyway (one long CPU-heavy stream per
+  playback).
+- **Person pages and people search** look a name up on TMDB / Wikidata and the
+  installed addons. The lookups are cached and bounded (a few subrequests per
+  page), well under the 50-per-request limit.
 
 ## Local development
 

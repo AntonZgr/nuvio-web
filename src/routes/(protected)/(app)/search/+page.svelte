@@ -14,9 +14,12 @@
 	import { untrack } from "svelte";
 	import type { HomeRow } from "#lib/addons/catalog-queries.js";
 	import QueryError from "#lib/components/feedback/query-error.svelte";
+	import TmdbKeyAlert from "#lib/components/feedback/tmdb-key-alert.svelte";
 	import ChoiceList from "#lib/components/layout/choice-list.svelte";
 	import FilterDrawer from "#lib/components/layout/filter-drawer.svelte";
+	import ScrollRail from "#lib/components/layout/scroll-rail.svelte";
 	import MediaGrid from "#lib/components/media/grid.svelte";
+	import PersonProfile from "#lib/components/media/person-profile.svelte";
 	import MediaRow from "#lib/components/media/row.svelte";
 	import { Input } from "#lib/components/ui/input/index.js";
 	import { captureScrollY, restoreScrollY } from "#lib/core/scroll.js";
@@ -42,6 +45,7 @@
 	import { catalogTitles } from "#lib/settings/home-layout.js";
 	import { syncOwner } from "#lib/sync/types.js";
 	import { cn } from "#lib/utils.js";
+	import { personRoutePath } from "#lib/watch/person.js";
 	import { browser } from "$app/env";
 	import {
 		afterNavigate,
@@ -179,19 +183,66 @@
 	const hasRestoredSearch = $derived(
 		restoredTerm === term && restoredResults !== null,
 	);
+	const peopleStream = streamed(
+		() => data.people ?? undefined,
+		[] as NonNullable<Awaited<typeof data.people>>,
+	);
+	const people = $derived(peopleStream.current);
+	const featuredPersonStream = streamed(
+		() => data.featuredPerson ?? undefined,
+		null as Awaited<typeof data.featuredPerson>,
+	);
+	const featuredPerson = $derived(featuredPersonStream.current);
+	const personStatusStream = streamed(
+		() => data.personStatus ?? undefined,
+		null as Awaited<typeof data.personStatus>,
+	);
+	const personStatus = $derived(personStatusStream.current);
+	const showTmdbAlert = $derived(
+		Boolean(term) &&
+			personStatusStream.ready &&
+			personStatus !== null &&
+			!personStatus.tmdbConfigured &&
+			(people.length === 0
+				? !personStatus.hasPersonAddon || (results?.metas.length ?? 0) === 0
+				: (results?.metas.length ?? 0) === 0 &&
+					featuredPersonStream.ready &&
+					!(
+						featuredPerson &&
+						(featuredPerson.movieCredits.length > 0 ||
+							featuredPerson.tvCredits.length > 0)
+					)),
+	);
+
 	const resultsLoading = $derived(
-		Boolean(term) && !(resultsStream.ready || hasRestoredSearch),
+		Boolean(term) &&
+			!hasRestoredSearch &&
+			(!resultsStream.ready ||
+				(results?.metas.length === 0 &&
+					(!peopleStream.ready ||
+						(people.length > 0 && !featuredPersonStream.ready)))),
 	);
 	const resultsFailed = $derived(
-		Boolean(term) && resultsStream.ready && results === null,
+		Boolean(term) &&
+			resultsStream.ready &&
+			results === null &&
+			(!peopleStream.ready || people.length === 0),
 	);
 
 	// Record a term once its results come back non-empty (local-only history).
 	$effect(() => {
-		if (term && (results?.metas.length ?? 0) > 0) {
+		if (term && ((results?.metas.length ?? 0) > 0 || people.length > 0)) {
 			untrack(() => searchHistory.record(term));
 		}
 	});
+
+	function personInitials(name: string): string {
+		return name
+			.split(/\s+/)
+			.slice(0, 2)
+			.map((part) => part[0]?.toUpperCase() ?? "")
+			.join("");
+	}
 
 	const groups = $derived.by(() => {
 		const metas = (results?.metas ?? []).filter((meta) =>
@@ -447,16 +498,63 @@
       onRetry={() => invalidateAll()}
       class="mt-6"
     />
-  {:else if resultsLoading || !results}
+  {:else if resultsLoading || (!results && people.length === 0)}
     <MediaGrid items={[]} loading />
-  {:else if results.metas.length === 0}
+  {:else if (results?.metas.length ?? 0) === 0 && people.length === 0}
     <div class="flex flex-col gap-8">
+      {#if showTmdbAlert}
+        <TmdbKeyAlert />
+      {/if}
       <p class="text-sm text-muted-foreground">
         {m.search_no_results({ term })}
       </p>
       {@render discoverRows()}
     </div>
   {:else}
+    {#if showTmdbAlert}
+      <TmdbKeyAlert />
+    {/if}
+    {#if people.length > 0 && !(featuredPerson && people.length === 1 && (results?.metas.length ?? 0) === 0)}
+      <section class="flex flex-col gap-3">
+        <h2 class="text-xl font-semibold tracking-tight">{m.search_people()}</h2>
+        <ScrollRail label={m.search_people()} trackClass="gap-3 pb-2">
+          {#each people as person (person.id)}
+            <a
+              href={resolve(
+                personRoutePath({ tmdbId: person.tmdbId, name: person.name }),
+              )}
+              class="group/cast flex w-40 shrink-0 flex-col gap-2 rounded-xl border border-border bg-card p-2.5 content-auto transition-colors hover:border-primary/40"
+            >
+              <div class="relative aspect-square w-full overflow-hidden rounded-lg bg-muted">
+                <span class="absolute inset-0 flex items-center justify-center bg-linear-to-br from-muted to-background text-lg font-semibold text-muted-foreground/50">
+                  {personInitials(person.name)}
+                </span>
+                {#if person.photo}
+                  <img
+                    src={person.photo}
+                    alt={person.name}
+                    loading="lazy"
+                    decoding="async"
+                    class="relative size-full object-cover object-top transition-transform duration-200 group-hover/cast:scale-105"
+                  />
+                {/if}
+              </div>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold">{person.name}</p>
+                {#if person.knownFor}
+                  <p class="mt-0.5 line-clamp-2 text-xs leading-snug text-muted-foreground">
+                    {person.knownFor}
+                  </p>
+                {/if}
+              </div>
+            </a>
+          {/each}
+        </ScrollRail>
+      </section>
+    {/if}
+    {#if featuredPerson && (results?.metas.length ?? 0) === 0}
+      <PersonProfile person={featuredPerson} headingLevel={2} />
+    {/if}
     {#if groups.movies.length > 0}
       <section class="flex flex-col gap-3">
         <h2 class="text-xl font-semibold tracking-tight">{m.common_movies()}</h2>

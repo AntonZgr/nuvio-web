@@ -99,7 +99,11 @@ export function evaluateAudioTick(input: {
 		if (verdict === "codec" && input.canSwitchTrack) {
 			return { kind: "switch-track" };
 		}
-		return { kind: "flag", issue: input.reported === true ? "codec" : verdict };
+		const issue =
+			input.reported === true || (input.audioRisky && !input.audioPlanned)
+				? "codec"
+				: verdict;
+		return { kind: "flag", issue };
 	}
 	if (input.audioRisky && !input.audioPlanned && input.playedSeconds >= 6) {
 		return { kind: "flag", issue: "codec" };

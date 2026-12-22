@@ -153,6 +153,11 @@ export class AddonRegistry {
 		return this.ids.get(addon) ?? addon.manifest.id;
 	}
 
+	/** The installed addon whose `idOf(addon)` matches `addonId`, if any. */
+	findAddon(addonId: string): InstalledAddon | undefined {
+		return this.addons.find((addon) => this.idOf(addon) === addonId);
+	}
+
 	catalogs(): CatalogRef[] {
 		return this.addons.flatMap((addon) =>
 			addon.manifest.catalogs.map((catalog) => ({
@@ -225,6 +230,50 @@ export class AddonRegistry {
 		return this.addons.filter((addon) =>
 			addonServes(addon.manifest, resource, type, id),
 		);
+	}
+
+	/** Whether any installed addon can serve `meta` for `type` (e.g. AIOMetadata `person`). */
+	hasMetaProvider(type: string, id = "tmdb:1"): boolean {
+		return this.providersFor("meta", type, id).length > 0;
+	}
+
+	/** Installed addons declaring `person` meta support (`tmdb:` or `tvdb:` IDs), in profile order. */
+	personMetaAddons(): InstalledAddon[] {
+		const seen = new Set<InstalledAddon>();
+		const out: InstalledAddon[] = [];
+		for (const sampleId of ["tmdb:1", "tvdb:1"]) {
+			for (const addon of this.providersFor("meta", "person", sampleId)) {
+				if (!seen.has(addon)) {
+					seen.add(addon);
+					out.push(addon);
+				}
+			}
+		}
+		return out;
+	}
+
+	/** Whether any installed addon serves `person` metadata (`tmdb:` or `tvdb:`). */
+	hasPersonMetaProvider(): boolean {
+		return this.personMetaAddons().length > 0;
+	}
+
+	/** Searchable `people_search` catalogs (e.g. AIOMetadata's people search), in profile order. */
+	personSearchCatalogs(): CatalogRef[] {
+		return this.catalogs().filter(({ catalog }) => {
+			if (
+				!(
+					catalog.id === "people_search" ||
+					catalog.id.startsWith("people_search.")
+				)
+			) {
+				return false;
+			}
+			const extras =
+				catalog.extraSupported ??
+				catalog.extra?.map((entry) => entry.name) ??
+				[];
+			return extras.includes("search");
+		});
 	}
 }
 

@@ -10,6 +10,8 @@ interface VideoDecodeDeps {
 	videoRisky: () => boolean;
 	/** True while a fatal error screen is already up : stop sampling. */
 	blocked: () => boolean;
+	/** Optional in-browser/server fix before raising the decode banner. */
+	tryFix?: () => Promise<boolean>;
 }
 
 // Seconds of advancing playback with zero decoded frames before we say
@@ -77,17 +79,29 @@ export function createVideoDecodeWatch(deps: VideoDecodeDeps) {
 			return; // not risky, or no frame counter → trust the browser
 		}
 
+		let stale = false;
 		const sampler = createSampler(el);
 		const timer = setInterval(() => {
 			if (issue || deps.blocked() || el.paused) {
 				return;
 			}
 			if (sampler.sample()) {
-				issue = true;
 				clearInterval(timer);
+				if (deps.tryFix) {
+					void deps.tryFix().then((fixed) => {
+						if (!(fixed || stale)) {
+							issue = true;
+						}
+					});
+				} else {
+					issue = true;
+				}
 			}
 		}, 1000);
-		return () => clearInterval(timer);
+		return () => {
+			stale = true;
+			clearInterval(timer);
+		};
 	});
 
 	return {

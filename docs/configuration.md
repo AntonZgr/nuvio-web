@@ -72,6 +72,14 @@ The desktop app sets it to the system's videos folder. Leave it unset on a
 shared instance: set, every signed-in user can make the server download to its
 disk. See [Downloads and offline](downloads).
 
+## Server-side transcoding
+
+Server-side fallback transcoding is off by default so streamed media stays in
+the browser or hands off to an external player. The Docker image bundles
+`ffmpeg` and `ffprobe`; self-hosters who want fallback transcoding can enable
+**Server-side transcoding** on the [Admin](admin) **Settings** tab (non-Docker
+hosts need both binaries on `PATH`).
+
 ## Admin surface
 
 The admin page is opt-in and off unless you name at least one administrator.

@@ -69,12 +69,29 @@ export interface MetaPreview {
 	imdbRating?: string | number;
 	genres?: string[];
 	links?: MetaLink[];
+	creditKind?: "cast" | "crew" | "both";
+	roleLabel?: string;
+	voteCount?: number;
+	popularity?: number;
 }
 
 export interface MetaLink {
 	name: string;
 	category: string;
 	url: string;
+}
+
+export interface MetaCastMember {
+	name: string;
+	character?: string | null;
+	photo?: string | null;
+	tmdbId?: number | null;
+}
+
+export interface MetaAppExtras {
+	cast?: MetaCastMember[];
+	directors?: MetaCastMember[];
+	writers?: MetaCastMember[];
 }
 
 export interface MetaVideo {
@@ -105,6 +122,16 @@ export interface Meta extends MetaPreview {
 	status?: string;
 	videos?: MetaVideo[];
 	trailerStreams?: Array<{ title?: string; ytId: string }>;
+	app_extras?: MetaAppExtras;
+	/** Person metadata fields returned by `type: "person"` meta providers (e.g. AIOMetadata). */
+	birthday?: string;
+	deathday?: string;
+	birthPlace?: string;
+	knownFor?: string;
+	ids?: { tmdb?: string; tvdb?: string; imdb?: string };
+	credits?: MetaPreview[];
+	/** Addon folder hub (`type: "collection"`): nested catalog pointers on the same addon. */
+	collection?: MetaCollection;
 	behaviorHints?: {
 		defaultVideoId?: string;
 		hasScheduledVideos?: boolean;
@@ -139,6 +166,16 @@ export interface Stream {
 	};
 }
 
+export interface MetaCollectionSource {
+	type: ContentType;
+	catalogId: string;
+	name?: string;
+}
+
+export interface MetaCollection {
+	sources?: MetaCollectionSource[];
+}
+
 export interface Subtitle {
 	id: string;
 	url: string;
@@ -154,6 +191,8 @@ export interface CatalogQuery {
 	search?: string;
 	genre?: string;
 	skip?: number;
+	/** Look up an unlisted catalog id (such as `meta.collection.sources`) on `addonId`. */
+	allowUnlisted?: boolean;
 }
 
 export interface AddonError {

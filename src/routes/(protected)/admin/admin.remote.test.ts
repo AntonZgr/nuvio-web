@@ -15,6 +15,7 @@ vi.mock("@sveltejs/kit", () => ({
 const { data, logger, admin, mailer, notifier, guard } = vi.hoisted(() => {
 	const data = {
 		setLocked: vi.fn(),
+		setServerTranscodeSetting: vi.fn(),
 		addToAllowlist: vi.fn(),
 		removeFromAllowlist: vi.fn(),
 	};
@@ -67,6 +68,8 @@ vi.mock("#lib/services/admin-notifier.service.js", () => ({
 
 vi.mock("#lib/admin/admin-data.js", () => ({
 	setLocked: (...args: unknown[]) => data.setLocked(...args),
+	setServerTranscodeSetting: (...args: unknown[]) =>
+		data.setServerTranscodeSetting(...args),
 	addToAllowlist: (...args: unknown[]) => data.addToAllowlist(...args),
 	removeFromAllowlist: (...args: unknown[]) =>
 		data.removeFromAllowlist(...args),
@@ -83,6 +86,8 @@ import * as adminForms from "./admin.remote.ts";
 // the underlying handler directly, as `auth.remote.test.ts` does.
 type FormHandler = (data: Record<string, unknown>) => unknown;
 const setInstanceLock = adminForms.setInstanceLock as unknown as FormHandler;
+const setServerTranscode =
+	adminForms.setServerTranscode as unknown as FormHandler;
 const allowEmail = adminForms.allowEmail as unknown as FormHandler;
 const revokeEmail = adminForms.revokeEmail as unknown as FormHandler;
 const saveSmtpSettings = adminForms.saveSmtpSettings as unknown as FormHandler;
@@ -112,6 +117,28 @@ describe("setInstanceLock", () => {
 		await setInstanceLock({ locked: "off" });
 		expect(data.setLocked).toHaveBeenCalledWith({ marker: "db" }, false);
 		expect(logger.warn).toHaveBeenCalledWith("Instance unlocked", {
+			by: "boss@example.com",
+		});
+	});
+});
+
+describe("setServerTranscode", () => {
+	it("persists the toggle in admin settings and logs who changed it", async () => {
+		await setServerTranscode({ enabled: "on" });
+		expect(data.setServerTranscodeSetting).toHaveBeenCalledWith(
+			{ marker: "db" },
+			true,
+		);
+		expect(logger.warn).toHaveBeenCalledWith("Server transcoding enabled", {
+			by: "boss@example.com",
+		});
+
+		await setServerTranscode({ enabled: "off" });
+		expect(data.setServerTranscodeSetting).toHaveBeenCalledWith(
+			{ marker: "db" },
+			false,
+		);
+		expect(logger.warn).toHaveBeenCalledWith("Server transcoding disabled", {
 			by: "boss@example.com",
 		});
 	});
@@ -216,6 +243,7 @@ describe("notifications", () => {
 describe("requireAdmin", () => {
 	const calls: Array<[string, () => unknown]> = [
 		["setInstanceLock", () => setInstanceLock({ locked: "on" })],
+		["setServerTranscode", () => setServerTranscode({ enabled: "on" })],
 		["allowEmail", () => allowEmail({ email: "a@example.com" })],
 		["revokeEmail", () => revokeEmail({ email: "a@example.com" })],
 		["saveSmtpSettings", () => saveSmtpSettings(SMTP_INPUT)],

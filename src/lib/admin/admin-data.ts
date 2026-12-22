@@ -17,6 +17,7 @@ export interface AllowlistEntry {
 }
 
 const LOCK_KEY = "access.locked";
+const SERVER_TRANSCODE_KEY = "player.server_transcode";
 
 /** How much of the sign-in event log is kept. Older rows are pruned on write. */
 export const SIGN_IN_EVENT_RETENTION_DAYS = 90;
@@ -76,18 +77,37 @@ export function recordActive(
 	});
 }
 
-export function isLocked(db: Database): boolean {
-	const row = db
-		.query("SELECT value FROM settings WHERE key = ?")
-		.get(LOCK_KEY) as { value: string } | null;
+function readBooleanSetting(db: Database, key: string): boolean {
+	const row = db.query("SELECT value FROM settings WHERE key = ?").get(key) as {
+		value: string;
+	} | null;
 	return row?.value === "1";
 }
 
-export function setLocked(db: Database, locked: boolean): void {
+function writeBooleanSetting(db: Database, key: string, value: boolean): void {
 	db.query(
 		`INSERT INTO settings (key, value) VALUES ($key, $value)
 		 ON CONFLICT(key) DO UPDATE SET value = $value`,
-	).run({ $key: LOCK_KEY, $value: locked ? "1" : "0" });
+	).run({ $key: key, $value: value ? "1" : "0" });
+}
+
+export function isLocked(db: Database): boolean {
+	return readBooleanSetting(db, LOCK_KEY);
+}
+
+export function setLocked(db: Database, locked: boolean): void {
+	writeBooleanSetting(db, LOCK_KEY, locked);
+}
+
+export function isServerTranscodeSettingEnabled(db: Database): boolean {
+	return readBooleanSetting(db, SERVER_TRANSCODE_KEY);
+}
+
+export function setServerTranscodeSetting(
+	db: Database,
+	enabled: boolean,
+): void {
+	writeBooleanSetting(db, SERVER_TRANSCODE_KEY, enabled);
 }
 
 export function listAllowlist(db: Database): AllowlistEntry[] {

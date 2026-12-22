@@ -197,6 +197,14 @@ type a new one to replace it, or tick **Remove the saved password**. Changing
 what went wrong when it fails: refused credentials, no connection, a timeout, a
 rejected message. The details stay in the server log.
 
+## Server-side transcoding
+
+The **Settings** tab also holds the opt-in toggle for server-side `ffmpeg`
+fallback transcoding (off by default). Enabling it allows the player to fall
+back to `/api/player/transcode*` for codecs the browser cannot decode directly.
+If `ffmpeg` and `ffprobe` are missing from `PATH`, the toggle stays disabled
+until both binaries are installed on the host or container.
+
 ## Storage
 
 SQLite (`bun:sqlite`) under `NUVIO_DATA_DIR`, defaulting to `data` — which is
@@ -210,7 +218,8 @@ SQLite (`bun:sqlite`) under `NUVIO_DATA_DIR`, defaulting to `data` — which is
 - `allowlist` — who may sign in while the instance is locked, and who added
   them.
 - `settings`: the lock flag, the backend policy (custom backends allowed, the
-  default backend's URL and key) and the SMTP settings (password encrypted).
+  default backend's URL and key), the server-side transcoding opt-in flag, and
+  the SMTP settings (password encrypted).
 - `admin_notifications` (code, data, time, which admins read it) and
   `admin_preferences` (each admin's email opt-in).
 - `custom_backends` and `custom_backend_accounts`: the backends users signed in

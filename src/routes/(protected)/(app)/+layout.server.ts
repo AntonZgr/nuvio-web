@@ -1,6 +1,6 @@
 import { redirect } from "@sveltejs/kit";
 import { LOCAL_DOWNLOADS } from "#lib/downloads/tokens.js";
-import { CACHE } from "#lib/services/index.js";
+import { CACHE, SERVER_TRANSCODE } from "#lib/services/index.js";
 import { pullShellSettings } from "#lib/settings/settings-data.js";
 import { resolve } from "$app/paths";
 import type { LayoutServerLoad } from "./$types";
@@ -39,5 +39,6 @@ export const load: LayoutServerLoad = async ({
 	);
 	// Downloads go to a folder on this computer (the desktop app), not the browser.
 	const downloadsOnDisk = locals.services.get(LOCAL_DOWNLOADS) !== null;
-	return { profile, ui, appAudio, downloadsOnDisk };
+	const serverTranscodeEnabled = locals.services.get(SERVER_TRANSCODE);
+	return { profile, ui, appAudio, downloadsOnDisk, serverTranscodeEnabled };
 };

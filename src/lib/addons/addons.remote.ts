@@ -10,6 +10,7 @@ import { fetchManifest } from "./manifest.ts";
 import {
 	addonOwner,
 	catalogPage,
+	collectionBatch,
 	getRegistry,
 	invalidateRegistry,
 	requireProfile,
@@ -181,6 +182,34 @@ export const getMeta = query(
 			error(404, m.error_no_metadata());
 		}
 		return result;
+	},
+);
+
+/** Load additional catalog rows for an addon collection hub (`meta.collection.sources`). */
+export const loadCollectionRows = command(
+	v.object({
+		addonId: v.pipe(v.string(), v.minLength(1)),
+		sources: v.pipe(
+			v.array(
+				v.object({
+					type: v.pipe(v.string(), v.minLength(1)),
+					catalogId: v.pipe(v.string(), v.minLength(1)),
+					name: v.optional(v.string()),
+				}),
+			),
+			v.maxLength(20),
+		),
+	}),
+	async ({ addonId, sources }) => {
+		const slots = await collectionBatch(addonId, sources);
+		return await Promise.all(
+			slots.map(async (slot) => ({
+				type: slot.type,
+				catalogId: slot.catalogId,
+				title: slot.title,
+				metas: await slot.metas,
+			})),
+		);
 	},
 );
 

@@ -29,6 +29,21 @@
 			void update({ introDbApiKey: next });
 		}
 	}
+
+	let tmdbDraft = $state<string | null>(null);
+	let tmdbVisible = $state(false);
+	const tmdbValue = $derived(tmdbDraft ?? theme.current.tmdbApiKey);
+
+	function commitTmdb() {
+		if (tmdbDraft === null) {
+			return;
+		}
+		const next = tmdbDraft.trim();
+		tmdbDraft = null;
+		if (next !== theme.current.tmdbApiKey) {
+			void update({ tmdbApiKey: next });
+		}
+	}
 </script>
 
 {#snippet introDbLabel()}
@@ -41,6 +56,18 @@
     TheIntroDB
   </a>
   {m.settings_introdb_key_suffix()}
+{/snippet}
+
+{#snippet tmdbLabel()}
+  <a
+    href="https://www.themoviedb.org/settings/api"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="underline underline-offset-4 hover:text-foreground"
+  >
+    TMDB
+  </a>
+  {m.settings_tmdb_key_suffix()}
 {/snippet}
 
 <SettingsGroup title="TheIntroDB">
@@ -67,6 +94,37 @@
         class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
       >
         {#if visible}<EyeOffIcon class="size-4" />{:else}<EyeIcon
+            class="size-4"
+          />{/if}
+      </button>
+    </div>
+  </SettingsRow>
+</SettingsGroup>
+
+<SettingsGroup title="TMDB">
+  <SettingsRow label={tmdbLabel} hint={m.settings_tmdb_hint()}>
+    <div class="relative">
+      <Input
+        id="tmdb-key"
+        aria-label={`TMDB ${m.settings_tmdb_key_suffix()}`}
+        type={tmdbVisible ? "text" : "password"}
+        autocomplete="off"
+        spellcheck="false"
+        placeholder={m.settings_tmdb_placeholder()}
+        class="pr-10"
+        value={tmdbValue}
+        oninput={(event) => (tmdbDraft = event.currentTarget.value)}
+        onblur={commitTmdb}
+        onkeydown={(event) =>
+          event.key === "Enter" && event.currentTarget.blur()}
+      />
+      <button
+        type="button"
+        aria-label={tmdbVisible ? m.settings_key_hide() : m.settings_key_show()}
+        onclick={() => (tmdbVisible = !tmdbVisible)}
+        class="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground"
+      >
+        {#if tmdbVisible}<EyeOffIcon class="size-4" />{:else}<EyeIcon
             class="size-4"
           />{/if}
       </button>

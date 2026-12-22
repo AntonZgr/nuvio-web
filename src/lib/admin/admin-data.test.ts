@@ -10,11 +10,13 @@ import {
 	canSignIn,
 	isLocked,
 	isOnAllowlist,
+	isServerTranscodeSettingEnabled,
 	listAllowlist,
 	normalizeEmail,
 	recordSignIn,
 	removeFromAllowlist,
 	setLocked,
+	setServerTranscodeSetting,
 } from "./admin-data.ts";
 
 let db: Database;
@@ -132,5 +134,15 @@ describe("the lock", () => {
 describe("normalizeEmail", () => {
 	it("trims and folds case", () => {
 		expect(normalizeEmail("  Foo@Bar.COM  ")).toBe("foo@bar.com");
+	});
+});
+
+describe("server transcode setting", () => {
+	it("defaults to off and toggles via admin settings", () => {
+		expect(isServerTranscodeSettingEnabled(db)).toBe(false);
+		setServerTranscodeSetting(db, true);
+		expect(isServerTranscodeSettingEnabled(db)).toBe(true);
+		setServerTranscodeSetting(db, false);
+		expect(isServerTranscodeSettingEnabled(db)).toBe(false);
 	});
 });
