@@ -376,8 +376,10 @@ describe("optimistic writes", () => {
 			durationMs: 0,
 		});
 		await sync.flushNow();
+		expect(sync.isMovieWatched("tt1")).toBe(true);
 
 		sync.markUnwatched({ contentId: "tt1", season: null, episode: null });
+		expect(sync.isMovieWatched("tt1")).toBe(false);
 		expect(sync.history).toEqual([]);
 		expect(sync.progress).toEqual([]);
 		await sync.flushNow();
