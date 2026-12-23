@@ -172,7 +172,7 @@ test.afterAll(async () => {
 		],
 		["DELETE FROM backend_users WHERE email = ?", [ADMIN_EMAIL.toLowerCase()]],
 		// `admin-activity.spec.ts` counts every sign-in, this sign-up's included.
-		["DELETE FROM sign_in_events WHERE email LIKE 'col-e2e-%@example.com'", []],
+		["DELETE FROM sign_in_events WHERE email LIKE 'col-e2e-%'", []],
 	]);
 });
 
