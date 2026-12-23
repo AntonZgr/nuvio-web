@@ -82,6 +82,8 @@
 				await navigation.complete.catch(() => undefined);
 			});
 			activeTransition = transition;
+			// Rejects when the transition is skipped, which is expected here.
+			transition.ready.catch(() => undefined);
 			void transition.finished.finally(() => {
 				if (activeTransition === transition) {
 					activeTransition = null;
