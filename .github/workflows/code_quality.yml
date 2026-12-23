@@ -19,6 +19,13 @@ jobs:
 
       - run: bun run sync
 
+      - name: Install hadolint
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        env:
+          MISE_NO_HOOKS: "1"
+        with:
+          install_args: hadolint
+
       - name: Run prek
         uses: j178/prek-action@4e14d07f9231acabce116ccfca13b13dd9755ece # v3.0.0
 
