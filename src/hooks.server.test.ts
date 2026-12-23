@@ -3,12 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("$app/env", () => ({ dev: false }));
 vi.mock("$app/paths", () => ({ resolve: (path: string) => path }));
 vi.mock("$app/server", () => ({ getRequestEvent: () => ({ locals: {} }) }));
-const env = vi.hoisted(() => ({ allowCustom: false }));
+const env = vi.hoisted(() => ({
+	allowCustom: false,
+	defaultBackend: "",
+	defaultBackendKey: "",
+}));
 vi.mock("$app/env/private", () => ({
 	NUVIO_ADMIN_EMAILS: "",
 	NUVIO_DATA_DIR: "data",
 	get NUVIO_ALLOW_CUSTOM_BACKENDS() {
 		return env.allowCustom;
+	},
+	get NUVIO_DEFAULT_BACKEND() {
+		return env.defaultBackend;
+	},
+	get NUVIO_DEFAULT_BACKEND_KEY() {
+		return env.defaultBackendKey;
 	},
 }));
 
@@ -24,7 +34,16 @@ const { FakeApiError, admin, backends, session, store } = vi.hoisted(() => ({
 			defaultBackend: null as null | { url: string; trusted: boolean },
 		},
 		banned: new Set<string>(),
+		seeded: false,
 		allowCustomUnlessSet: vi.fn(),
+		seedDefaultUnlessSet: vi.fn(),
+		withPublishableKey: vi.fn(
+			async (backend: {
+				url: string;
+				publishableKey: string;
+			}): Promise<{ url: string; publishableKey: string } | null> =>
+				backend.publishableKey ? backend : { ...backend, publishableKey: "k" },
+		),
 	},
 	session: {
 		stored: null as unknown,
@@ -58,6 +77,14 @@ vi.mock("#lib/admin/backends-data.js", () => ({
 	isBannedBackend: (_db: unknown, url: string) => backends.banned.has(url),
 	allowCustomBackendsUnlessSet: (db: unknown) =>
 		backends.allowCustomUnlessSet(db),
+	BUILTIN_BOOT_URL: "http://localhost/api/nuvio",
+	isDefaultBackendSeeded: () => backends.seeded,
+	seedDefaultBackendUnlessSet: (
+		db: unknown,
+		backend: { url: string; publishableKey: string },
+	) => backends.seedDefaultUnlessSet(db, backend),
+	withPublishableKey: (backend: { url: string; publishableKey: string }) =>
+		backends.withPublishableKey(backend),
 }));
 
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
@@ -84,7 +111,14 @@ serverServices
 	.register(LOGGER, () => logger as never)
 	.register(DATABASE, () => database as never)
 	.register(SESSION_STORE, () => store as never)
-	.register(BUILT_IN_BACKEND, () => ({ owns: () => false }) as never)
+	.register(
+		BUILT_IN_BACKEND,
+		() =>
+			({
+				owns: () => false,
+				publishableKey: () => "sb_publishable_builtin",
+			}) as never,
+	)
 	.register(
 		SESSION,
 		() =>
@@ -433,15 +467,79 @@ describe("handle", () => {
 });
 
 describe("init", () => {
-	it("allows custom backends at boot only when NUVIO_ALLOW_CUSTOM_BACKENDS says so", () => {
+	beforeEach(() => {
+		env.allowCustom = false;
+		env.defaultBackend = "";
+		env.defaultBackendKey = "";
+		backends.seeded = false;
+		backends.allowCustomUnlessSet.mockReset();
+		backends.seedDefaultUnlessSet.mockReset();
+		backends.withPublishableKey
+			.mockReset()
+			.mockImplementation(
+				async (backend: {
+					url: string;
+					publishableKey: string;
+				}): Promise<{ url: string; publishableKey: string } | null> =>
+					backend.publishableKey
+						? backend
+						: { ...backend, publishableKey: "k" },
+			);
+		database.tryConnect.mockReset().mockReturnValue(null);
+		(logger.warn as ReturnType<typeof vi.fn>).mockClear();
+	});
+
+	it("does nothing when the database is unavailable or boot env vars are unset", async () => {
+		await init();
 		database.tryConnect.mockReturnValue({ marker: "db" });
-		init();
+		await init();
 		expect(backends.allowCustomUnlessSet).not.toHaveBeenCalled();
+		expect(backends.seedDefaultUnlessSet).not.toHaveBeenCalled();
+	});
+
+	it("allows custom backends at boot only when NUVIO_ALLOW_CUSTOM_BACKENDS says so", async () => {
+		database.tryConnect.mockReturnValue({ marker: "db" });
 		env.allowCustom = true;
-		init();
+		await init();
 		expect(backends.allowCustomUnlessSet).toHaveBeenCalledWith({
 			marker: "db",
 		});
+	});
+
+	it("seeds the built-in backend when NUVIO_DEFAULT_BACKEND=builtin unless already seeded", async () => {
+		const db = { marker: "db" };
+		database.tryConnect.mockReturnValue(db);
+		env.defaultBackend = "builtin";
+		await init();
+		expect(backends.seedDefaultUnlessSet).toHaveBeenCalledWith(db, {
+			url: "http://localhost/api/nuvio",
+			publishableKey: "sb_publishable_builtin",
+		});
+
+		backends.seedDefaultUnlessSet.mockClear();
+		backends.seeded = true;
+		await init();
+		expect(backends.seedDefaultUnlessSet).not.toHaveBeenCalled();
+	});
+
+	it("seeds an external NUVIO_DEFAULT_BACKEND with optional key discovery and warns if discovery fails", async () => {
+		const db = { marker: "db" };
+		database.tryConnect.mockReturnValue(db);
+		env.defaultBackend = "http://192.168.1.50:8000";
+		await init();
+		expect(backends.seedDefaultUnlessSet).toHaveBeenCalledWith(db, {
+			url: "http://192.168.1.50:8000",
+			publishableKey: "k",
+		});
+
+		backends.seedDefaultUnlessSet.mockClear();
+		backends.withPublishableKey.mockResolvedValueOnce(null);
+		await init();
+		expect(backends.seedDefaultUnlessSet).not.toHaveBeenCalled();
+		expect(logger.warn).toHaveBeenCalledWith(
+			"Could not discover publishable key for NUVIO_DEFAULT_BACKEND; skipping first-boot seed",
+			{ backend: "http://192.168.1.50:8000" },
+		);
 	});
 });
 

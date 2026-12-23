@@ -253,13 +253,17 @@ token.
   either kind confirms the address; a reset ends every other session.
 - **Email confirmation** is off by default (an admin setting). Without it,
   nothing proves an address belongs to whoever signs up with it. So an email in
-  `NUVIO_ADMIN_EMAILS` can't sign up through the API at all: an admin creates
-  their account from the admin page, where their current session proves who they
-  are. Add an email to `NUVIO_ADMIN_EMAILS` only once its built-in account (if
-  any) is known to be theirs. The allowlist has the same weakness, without the
-  escalation: whoever signs up first with an allowlisted address gets in, unless
-  confirmation is on. Accounts that existed before it was turned on count as
-  confirmed.
+  `NUVIO_ADMIN_EMAILS` can't sign up through the API once an admin account
+  already exists (or when another backend is default): an admin creates
+  additional admin accounts from the admin page, where their current session
+  proves who they are. Only when the built-in backend is already the instance
+  default and no `NUVIO_ADMIN_EMAILS` account exists yet may the first admin
+  sign up via `/auth/sign-up` (for `NUVIO_DEFAULT_BACKEND=builtin` first-boot
+  setup), after which admin API sign-up closes immediately. Add an email to
+  `NUVIO_ADMIN_EMAILS` only once its built-in account (if any) is known to be
+  theirs. The allowlist has the same weakness, without the escalation: whoever
+  signs up first with an allowlisted address gets in, unless confirmation is on.
+  Accounts that existed before it was turned on count as confirmed.
 - **Account deletion** (`DELETE /auth/v1/user`, not a GoTrue route) takes the
   bearer's own account only, behind its password, rate-limited like sign-in, and
   erases every row it owns in one transaction.

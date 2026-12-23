@@ -3,13 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DatabaseService } from "#lib/services/database.service.js";
 import {
 	allowCustomBackendsUnlessSet,
+	BUILTIN_BOOT_URL,
 	backendPolicy,
 	isBannedBackend,
 	isDefaultBackend,
+	isDefaultBackendSeeded,
 	listSeenBackends,
 	policyOrDefault,
 	pullBackendRequests,
 	recordCustomSignIn,
+	seedDefaultBackendUnlessSet,
 	setBackendBanned,
 	setCustomBackendsAllowed,
 	setDefaultBackend,
@@ -54,6 +57,45 @@ describe("policy", () => {
 		setCustomBackendsAllowed(db, false);
 		allowCustomBackendsUnlessSet(db);
 		expect(backendPolicy(db).customAllowed).toBe(false);
+	});
+
+	it("seeds the default backend at boot only until configured or reset on /admin", () => {
+		expect(isDefaultBackendSeeded(db)).toBe(false);
+		expect(
+			seedDefaultBackendUnlessSet(db, {
+				url: BUILTIN_BOOT_URL,
+				publishableKey: "sb_publishable_local",
+			}),
+		).toBe(true);
+		expect(isDefaultBackendSeeded(db)).toBe(true);
+		expect(backendPolicy(db).defaultBackend).toEqual({
+			url: BUILTIN_BOOT_URL,
+			publishableKey: "sb_publishable_local",
+			trusted: true,
+		});
+
+		// Subsequent boot attempts do not overwrite an admin's reset to official API.
+		setDefaultBackend(db, null);
+		expect(
+			seedDefaultBackendUnlessSet(db, {
+				url: "https://self.example",
+				publishableKey: "anon",
+			}),
+		).toBe(false);
+		expect(backendPolicy(db).defaultBackend).toBeNull();
+
+		// Existing upgraded DBs with a stored default_url also stay untouched.
+		const upgraded = DatabaseService.migrate(new Database(":memory:"));
+		upgraded.run(
+			"INSERT INTO settings (key, value) VALUES ('backends.default_url', 'https://existing.example'), ('backends.default_key', 'k')",
+		);
+		expect(isDefaultBackendSeeded(upgraded)).toBe(true);
+		expect(
+			seedDefaultBackendUnlessSet(upgraded, {
+				url: BUILTIN_BOOT_URL,
+				publishableKey: "sb_publishable_new",
+			}),
+		).toBe(false);
 	});
 
 	it("goes back to the official API for null or the official URL", () => {
