@@ -1,4 +1,5 @@
 import { defineEnvVars } from "@sveltejs/kit/env";
+import { isPublishableKey, parseBackendUrl } from "#lib/nuvio/backend.js";
 import {
 	LOG_FORMATS,
 	LOG_LEVELS,
@@ -65,6 +66,37 @@ export const variables = defineEnvVars({
 		description:
 			"'true' lets anyone signing in use a backend of their own until an admin decides otherwise on /admin (the desktop app sets it). Unset means custom backends start off.",
 		schema: (value: string | undefined) => value === "true",
+	},
+	NUVIO_DEFAULT_BACKEND: {
+		description:
+			"Default backend seeded on first boot: 'builtin' for this server's SQLite backend, or a self-hosted backend URL. Unset defaults to api.nuvio.tv; /admin choices win once set.",
+		schema: (value: string | undefined) => {
+			const trimmed = value?.trim() ?? "";
+			if (!trimmed) {
+				return "";
+			}
+			if (trimmed.toLowerCase() === "builtin") {
+				return "builtin";
+			}
+			const parsed = parseBackendUrl(trimmed);
+			if (!parsed) {
+				throw new Error(
+					`Invalid NUVIO_DEFAULT_BACKEND: ${value}. Use 'builtin' or an http(s) URL.`,
+				);
+			}
+			return parsed;
+		},
+	},
+	NUVIO_DEFAULT_BACKEND_KEY: {
+		description:
+			"Publishable (anon) key for an external NUVIO_DEFAULT_BACKEND URL. Optional: discovered from /.well-known/nuvio when omitted.",
+		schema: (value: string | undefined) => {
+			const trimmed = value?.trim() ?? "";
+			if (trimmed && !isPublishableKey(trimmed)) {
+				throw new Error("Invalid NUVIO_DEFAULT_BACKEND_KEY.");
+			}
+			return trimmed;
+		},
 	},
 	NUVIO_DOWNLOADS_DIR: {
 		description:

@@ -530,7 +530,7 @@ describe("sign-up and sign-in policy", () => {
 		});
 	});
 
-	it("reserves admin emails for the admin page", async () => {
+	it("reserves admin emails for the admin page unless built-in is default with no admin yet", async () => {
 		await expect(signedIn(ADMIN_EMAIL)).rejects.toMatchObject({ status: 403 });
 		expect(
 			await setup.backend.createAccount(ADMIN_EMAIL, "admin password"),
@@ -540,6 +540,32 @@ describe("sign-up and sign-in policy", () => {
 		).toBe(false);
 		setLocked(setup.db, true);
 		expect((await grant(ADMIN_EMAIL, "admin password")).status).toBe(200);
+	});
+
+	it("allows only the first admin email signup on /auth/sign-up when built-in is default, and keeps boot placeholder links off", async () => {
+		const multiAdmin = testBackend();
+		// Configure multi-admin policy and mark built-in as default.
+		const multi = multiAdmin.backend;
+		expect(multi.summary(BASE_URL, ADMIN_EMAIL).isDefault).toBe(false);
+		multiAdmin.makeDefault();
+		const firstAdmin = await multiAdmin
+			.client()
+			.signUp({ email: ADMIN_EMAIL, password: "admin password" });
+		expect(firstAdmin.user.email).toBe(ADMIN_EMAIL);
+
+		// A second signup for an admin email is blocked again once any admin exists.
+		await expect(
+			multiAdmin
+				.client()
+				.signUp({ email: ADMIN_EMAIL, password: "admin password" }),
+		).rejects.toMatchObject({ status: 403 });
+
+		// Reset/confirmation links stay disabled while stored URL is the boot placeholder.
+		const bootDb = multiAdmin.db;
+		bootDb.run(
+			"INSERT OR REPLACE INTO settings (key, value) VALUES ('backends.default_url', 'http://localhost/api/nuvio')",
+		);
+		expect(multi.canSendMail()).toBe(false);
 	});
 
 	it("refuses an unknown grant and a malformed body", async () => {

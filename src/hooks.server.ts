@@ -11,9 +11,13 @@ import { canSignIn, isLocked } from "#lib/admin/admin-data.js";
 import {
 	allowCustomBackendsUnlessSet,
 	type BackendPolicy,
+	BUILTIN_BOOT_URL,
 	isBannedBackend,
 	isDefaultBackend,
+	isDefaultBackendSeeded,
 	policyOrDefault,
+	seedDefaultBackendUnlessSet,
+	withPublishableKey,
 } from "#lib/admin/backends-data.js";
 import { BUILT_IN_BACKEND } from "#lib/backend/tokens.js";
 import { makeErrorId } from "#lib/core/error-id.js";
@@ -34,7 +38,11 @@ import { createRequestScope, serverServices } from "#lib/services/server.js";
 import type { StoredSession } from "#lib/services/session.service.js";
 import { SESSION_STORE } from "#lib/services/session-store.service.js";
 import { dev } from "$app/env";
-import { NUVIO_ALLOW_CUSTOM_BACKENDS } from "$app/env/private";
+import {
+	NUVIO_ALLOW_CUSTOM_BACKENDS,
+	NUVIO_DEFAULT_BACKEND,
+	NUVIO_DEFAULT_BACKEND_KEY,
+} from "$app/env/private";
 
 /**
  * Resolved per call rather than at module load: `handleError` can fire before
@@ -344,17 +352,46 @@ export const appHandle: Handle = async ({ event, resolve }) => {
 	}
 };
 
-// Locale first, so everything below (and the render) runs in the visitor's
-// language.
-/** `NUVIO_ALLOW_CUSTOM_BACKENDS` is a starting point: an admin's own choice on /admin wins. */
-export const init: ServerInit = () => {
-	if (!NUVIO_ALLOW_CUSTOM_BACKENDS) {
+async function seedDefaultBackend(db: Database): Promise<void> {
+	if (!NUVIO_DEFAULT_BACKEND || isDefaultBackendSeeded(db)) {
 		return;
 	}
+	if (NUVIO_DEFAULT_BACKEND === "builtin") {
+		const publishableKey = serverServices
+			.get(BUILT_IN_BACKEND)
+			.publishableKey();
+		seedDefaultBackendUnlessSet(db, {
+			url: BUILTIN_BOOT_URL,
+			publishableKey,
+		});
+		return;
+	}
+	const resolved = await withPublishableKey({
+		url: NUVIO_DEFAULT_BACKEND,
+		publishableKey: NUVIO_DEFAULT_BACKEND_KEY,
+	});
+	if (resolved === null) {
+		hooksLogger().warn(
+			"Could not discover publishable key for NUVIO_DEFAULT_BACKEND; skipping first-boot seed",
+			{ backend: backendOrigin(NUVIO_DEFAULT_BACKEND) },
+		);
+		return;
+	}
+	seedDefaultBackendUnlessSet(db, resolved);
+}
+
+// Locale first, so everything below (and the render) runs in the visitor's
+// language.
+/** `NUVIO_ALLOW_CUSTOM_BACKENDS` and `NUVIO_DEFAULT_BACKEND` are starting points: an admin's own choice on /admin wins. */
+export const init: ServerInit = async () => {
 	const db = serverServices.get(DATABASE).tryConnect();
-	if (db) {
+	if (!db) {
+		return;
+	}
+	if (NUVIO_ALLOW_CUSTOM_BACKENDS) {
 		allowCustomBackendsUnlessSet(db);
 	}
+	await seedDefaultBackend(db);
 };
 
 export const handle = sequence(i18nHandle, appHandle);
