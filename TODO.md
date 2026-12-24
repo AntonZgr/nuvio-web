@@ -4,12 +4,12 @@
 
 - [ ] **Cloudflare target: run it on a real account.** `docs/cloudflare.md`.
       Checked under `wrangler dev` (workerd): sign-up on the built-in backend,
-      profiles, an addon, a library write mirrored by the sync, the alarm,
-      SMTP over `cloudflare:sockets`, Access refusing without config; the unit
-      suite passes on the SQLite stand-in (`test:unit:cloudflare`). Not tried:
-      a deploy behind real Access, CPU per request against the Free plan's
-      10 ms, a watch party with a guest through the Bypass paths, STARTTLS
-      against a real mail server.
+      profiles, an addon, a library write mirrored by the sync, the alarm, SMTP
+      over `cloudflare:sockets`, Access refusing without config; the unit suite
+      passes on the SQLite stand-in (`test:unit:cloudflare`). Not tried: a
+      deploy behind real Access, CPU per request against the Free plan's 10 ms,
+      a watch party with a guest through the Bypass paths, STARTTLS against a
+      real mail server.
 - [ ] **Watch party: try it on real sources and devices.** `watch-party.spec.ts`
       runs a host and an account-less guest against the image with a local WebM:
       join, follow a pause and a seek, a guest's play undone, then let through

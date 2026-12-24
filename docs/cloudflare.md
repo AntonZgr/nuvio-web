@@ -1,7 +1,8 @@
 # Cloudflare
 
 Nuvio Web can run on Cloudflare Workers instead of Docker, with no server of
-your own, behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/).
+your own, behind
+[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/).
 It is the same app, built for a second target: the Docker image is unchanged.
 
 ## How it runs
@@ -32,15 +33,15 @@ plays the part of the single Bun process:
 A Bun-only module `x.ts` has a sibling `x.cloudflare.ts` that the Cloudflare
 build uses instead (`cloudflare/vite.ts`):
 
-| Module                           | On Bun                    | On Cloudflare                                              |
-| -------------------------------- | ------------------------- | ---------------------------------------------------------- |
-| `services/database-file.ts`      | `nuvio.sqlite` in the data directory | the Durable Object's SQLite                     |
-| `services/session-secret.ts`     | `data/session-secret`     | `NUVIO_SESSION_SECRET`, else generated once into SQLite    |
-| `services/smtp-transport.ts`     | nodemailer                | a small SMTP client over `cloudflare:sockets`              |
-| `services/background.ts`         | the sync's own timer      | the Durable Object's alarm                                 |
-| `server/net.ts`                  | DNS-pinned sockets        | `fetch` (a Worker can't reach private addresses anyway)    |
-| `backend/passwords.ts`           | `Bun.password` (argon2id) | PBKDF2-SHA256, 100 000 iterations, via WebCrypto           |
-| `backend/pin-hash.ts`            | scrypt, N = 16384         | scrypt, N = 1024 (profile PINs, to fit 10 ms of CPU)       |
+| Module                       | On Bun                               | On Cloudflare                                           |
+| ---------------------------- | ------------------------------------ | ------------------------------------------------------- |
+| `services/database-file.ts`  | `nuvio.sqlite` in the data directory | the Durable Object's SQLite                             |
+| `services/session-secret.ts` | `data/session-secret`                | `NUVIO_SESSION_SECRET`, else generated once into SQLite |
+| `services/smtp-transport.ts` | nodemailer                           | a small SMTP client over `cloudflare:sockets`           |
+| `services/background.ts`     | the sync's own timer                 | the Durable Object's alarm                              |
+| `server/net.ts`              | DNS-pinned sockets                   | `fetch` (a Worker can't reach private addresses anyway) |
+| `backend/passwords.ts`       | `Bun.password` (argon2id)            | PBKDF2-SHA256, 100 000 iterations, via WebCrypto        |
+| `backend/pin-hash.ts`        | scrypt, N = 16384                    | scrypt, N = 1024 (profile PINs, to fit 10 ms of CPU)    |
 
 ## Deploy
 
@@ -54,17 +55,16 @@ You need a Cloudflare account, a domain on it, and Bun.
    bun run deploy:cloudflare
    ```
 
-   The first deploy creates the Worker and its Durable Object. `workers_dev`
-   and preview URLs are off in `wrangler.jsonc`, so it has no public address
-   yet.
+   The first deploy creates the Worker and its Durable Object. `workers_dev` and
+   preview URLs are off in `wrangler.jsonc`, so it has no public address yet.
 
-2. **Give it your domain.** Dashboard → Workers & Pages → `nuvio-web` →
-   Settings → Domains & Routes → Add → Custom domain, e.g.
-   `nuvio.example.com`. (Or set `routes` in `wrangler.jsonc`.)
+2. **Give it your domain.** Dashboard → Workers & Pages → `nuvio-web` → Settings
+   → Domains & Routes → Add → Custom domain, for example `nuvio.example.com`.
+   (Or set `routes` in `wrangler.jsonc`.)
 
 3. **Put Access in front.** Zero Trust → Access → Applications → Add an
    application → Self-hosted, with the same hostname, and a policy that allows
-   you (e.g. your email address). Then copy the application's
+   you (for example your email address). Then copy the application's
    **Application Audience (AUD) Tag** from its overview.
 
 4. **Tell the Worker about Access.** In `wrangler.jsonc` set:
@@ -74,8 +74,8 @@ You need a Cloudflare account, a domain on it, and Bun.
    "ACCESS_AUD": "<the AUD tag>",
    ```
 
-   (The team domain is the `….cloudflareaccess.com` name shown in the Zero
-   Trust settings.)
+   (The team domain is the `….cloudflareaccess.com` name shown in the Zero Trust
+   settings.)
 
 5. **Set the session secret**, then deploy again:
 
@@ -86,16 +86,16 @@ You need a Cloudflare account, a domain on it, and Bun.
 
    Optional: `NUVIO_ADMIN_EMAILS` in `wrangler.jsonc` for the admin page.
 
-Open `https://nuvio.example.com`: Access asks who you are, then Nuvio Web
-asks you to sign in to Nuvio as usual (the app needs your Nuvio account for the
-sync; Access only decides who may reach the app).
+Open `https://nuvio.example.com`: Access asks who you are, then Nuvio Web asks
+you to sign in to Nuvio as usual (the app needs your Nuvio account for the sync;
+Access only decides who may reach the app).
 
 ### Deploying from GitHub
 
 `.github/workflows/cloudflare.yml` deploys on demand (Actions → Deploy to
 Cloudflare → Run workflow). It needs two repository secrets:
-`CLOUDFLARE_API_TOKEN` (a token from the "Edit Cloudflare Workers" template)
-and `CLOUDFLARE_ACCOUNT_ID`.
+`CLOUDFLARE_API_TOKEN` (a token from the "Edit Cloudflare Workers" template) and
+`CLOUDFLARE_ACCOUNT_ID`.
 
 ## Access
 
@@ -105,29 +105,29 @@ code. A request that did not come through Access is refused with 403, so a
 forgotten `*.workers.dev` URL or a second route can't bypass it. Without
 `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` it refuses everything.
 
-Static files (the JavaScript bundle, icons) are served by Workers Static
-Assets before the Worker runs. On your domain Access covers them too; they hold
-no data.
+Static files (the JavaScript bundle, icons) are served by Workers Static Assets
+before the Worker runs. On your domain Access covers them too; they hold no
+data.
 
-**Watch-party guests** have no Access login. To let them in, add a second
-Access policy with the action **Bypass** on the paths `/party/`,
-`/api/party/` and `/_app/remote/`, and set the same prefixes in
-`ACCESS_PUBLIC_PATHS`. Remote functions under `/_app/remote/` still need an app
-session, except the party ones.
+**Watch-party guests** have no Access login. To let them in, add a second Access
+policy with the action **Bypass** on the paths `/party/`, `/api/party/` and
+`/_app/remote/`, and set the same prefixes in `ACCESS_PUBLIC_PATHS`. Remote
+functions under `/_app/remote/` still need an app session, except the party
+ones.
 
-`ACCESS_DISABLED=true` turns the check off, for `wrangler dev` or a
-deliberately public instance.
+`ACCESS_DISABLED=true` turns the check off, for `wrangler dev` or a deliberately
+public instance.
 
 ## Configuration
 
-| Variable              | Where      | What                                                          |
-| --------------------- | ---------- | ------------------------------------------------------------- |
-| `ACCESS_TEAM_DOMAIN`  | `vars`     | `yourteam.cloudflareaccess.com`                               |
-| `ACCESS_AUD`          | `vars`     | The Access application's AUD tag                             |
-| `ACCESS_PUBLIC_PATHS` | `vars`     | Comma-separated path prefixes allowed without Access          |
-| `ACCESS_DISABLED`     | `vars`     | `true` to skip the Access check                               |
-| `NUVIO_SESSION_SECRET`| secret     | 32+ characters; generated and stored once if unset            |
-| `NUVIO_ADMIN_EMAILS`  | `vars`     | As on Docker ([Configuration](configuration))                 |
+| Variable                                                                                                                                       | Where  | What                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------- |
+| `ACCESS_TEAM_DOMAIN`                                                                                                                           | `vars` | `yourteam.cloudflareaccess.com`                                                         |
+| `ACCESS_AUD`                                                                                                                                   | `vars` | The Access application's AUD tag                                                        |
+| `ACCESS_PUBLIC_PATHS`                                                                                                                          | `vars` | Comma-separated path prefixes allowed without Access                                    |
+| `ACCESS_DISABLED`                                                                                                                              | `vars` | `true` to skip the Access check                                                         |
+| `NUVIO_SESSION_SECRET`                                                                                                                         | secret | 32+ characters; generated and stored once if unset                                      |
+| `NUVIO_ADMIN_EMAILS`                                                                                                                           | `vars` | As on Docker ([Configuration](configuration))                                           |
 | `NUVIO_LOG_LEVEL`, `NUVIO_LOG_FORMAT`, `NUVIO_ALLOW_CUSTOM_BACKENDS`, `NUVIO_DEFAULT_BACKEND`, `NUVIO_DEFAULT_BACKEND_KEY`, `NUVIO_SENTRY_DSN` | `vars` | As on Docker (the default-backend seed runs once, when the Durable Object first starts) |
 
 `NUVIO_DATA_DIR`, `NUVIO_DOWNLOADS_DIR` and `NUVIO_REDIS_URL` don't apply: the
@@ -158,10 +158,10 @@ and the cache lives in the object's memory.
   five wrong tries is what protects it.
 - **Server downloads** (`NUVIO_DOWNLOADS_DIR`) are the desktop app's and don't
   exist here; downloads in the browser work as usual.
-- **Server-side transcoding** (the ffmpeg fallback for streams the browser
-  can't play) needs ffmpeg processes, which a Worker can't start: the admin
-  switch stays disabled ("ffmpeg not found") and the player keeps its in-browser
-  paths. It would not fit the Free plan anyway (one long CPU-heavy stream per
+- **Server-side transcoding** (the ffmpeg fallback for streams the browser can't
+  play) needs ffmpeg processes, which a Worker can't start: the admin switch
+  stays disabled ("ffmpeg not found") and the player keeps its in-browser paths.
+  It would not fit the Free plan anyway (one long CPU-heavy stream per
   playback).
 - **Person pages and people search** look a name up on TMDB / Wikidata and the
   installed addons. The lookups are cached and bounded (a few subrequests per
@@ -175,7 +175,7 @@ bun run check:cloudflare   # types of the Worker and the *.cloudflare.ts swaps
 bun run test:unit:cloudflare  # the unit suite, its database on the Durable Object stand-in
 ```
 
-`test:unit:cloudflare` runs every database test through `cloudflare/runtime/sqlite.ts`
-on a stand-in for the Durable Object's storage that refuses what a Durable
-Object refuses (`BEGIN`/`COMMIT`, `PRAGMA journal_mode`) and enforces foreign
-keys like one.
+`test:unit:cloudflare` runs every database test through
+`cloudflare/runtime/sqlite.ts` on a stand-in for the Durable Object's storage
+that refuses what a Durable Object refuses (`BEGIN`/`COMMIT`,
+`PRAGMA journal_mode`) and enforces foreign keys like one.
