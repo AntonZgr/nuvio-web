@@ -60,6 +60,8 @@ export interface AuthPolicy {
 	mailer: MailSender;
 	/** Null when this instance can't email a link (no SMTP, or no trusted origin). */
 	mailLinks: () => MailLinks | null;
+	/** Allows the very first `NUVIO_ADMIN_EMAILS` sign-up when built-in is default with no admin account yet. */
+	canBootstrapAdmin?: () => boolean;
 	/** Everything the user stored, erased before the account goes. */
 	eraseData: (userId: string) => void;
 }
@@ -336,10 +338,14 @@ export class BackendAuth {
 			);
 		}
 		// No email confirmation here, so an admin address could be claimed by
-		// anyone: admins create theirs from the admin page instead.
+		// anyone: admins create theirs from the admin page instead, except for
+		// the very first admin account when built-in is already the default.
+		const isAdminEmail = this.policy.admin.isAdmin(email, true);
+		const canBootstrap =
+			isAdminEmail && (this.policy.canBootstrapAdmin?.() ?? false);
 		if (
-			this.policy.admin.isAdmin(email, true) ||
-			!canSignIn(this.policy.db(), email, false)
+			(isAdminEmail && !canBootstrap) ||
+			!canSignIn(this.policy.db(), email, canBootstrap)
 		) {
 			return authError(
 				403,

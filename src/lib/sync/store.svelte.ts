@@ -1,5 +1,6 @@
 import { isHttpError } from "@sveltejs/kit";
 import type { UserDataEvent } from "#lib/userdata/types.js";
+import { watchedMovieIds } from "#lib/watch/playback-context.js";
 import { browser } from "$app/env";
 import { resolve } from "$app/paths";
 import { fromBroadcastMessage, toBroadcastMessage } from "./broadcast.ts";
@@ -100,9 +101,13 @@ class SyncStore {
 	#flushFailures = 0;
 	// Reactive published views. Reads of these track; the private maps do not, so
 	// every derived accessor below must go through them, never `#library` etc.
-	library = $state<LibraryRecord[]>([]);
-	progress = $state<ProgressRecord[]>([]);
-	history = $state<HistoryRecord[]>([]);
+	// Raw: `#publish` replaces them whole, and a proxy per row is slow at thousands.
+	library = $state.raw<LibraryRecord[]>([]);
+	progress = $state.raw<ProgressRecord[]>([]);
+	history = $state.raw<HistoryRecord[]>([]);
+	readonly #watchedMovies = $derived(
+		watchedMovieIds(this.progress, this.history),
+	);
 
 	/** Pages read the store once it has real data or a pending local change. */
 	get authoritative(): boolean {
@@ -117,6 +122,11 @@ class SyncStore {
 	/** Whether a title is in the library (reactive). */
 	isInLibrary(contentType: ContentType, contentId: string): boolean {
 		return libraryHas(this.library, contentType, contentId);
+	}
+
+	/** Whether a movie has been watched to the end (reactive). */
+	isMovieWatched(contentId: string): boolean {
+		return this.#watchedMovies.has(contentId);
 	}
 
 	async attach(profileId: number, userId: string): Promise<void> {

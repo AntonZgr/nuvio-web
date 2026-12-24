@@ -1,6 +1,7 @@
 import * as v from "valibot";
 import { normalizeEmail } from "#lib/admin/admin-data.js";
 import {
+	BUILTIN_BOOT_URL,
 	backendPolicy,
 	emailConfirmationRequired,
 } from "#lib/admin/backends-data.js";
@@ -98,6 +99,14 @@ export class BuiltInBackend implements LocalBackend {
 				db: () => this.#store.db(),
 				mailer: collaborators.mailer,
 				mailLinks: () => this.#mailLinks(),
+				canBootstrapAdmin: () => {
+					const fallback = backendPolicy(this.#store.db()).defaultBackend;
+					return (
+						fallback !== null &&
+						this.owns(fallback) &&
+						!this.#accounts.hasAnyUser(collaborators.admin.emails)
+					);
+				},
 				eraseData: (userId) => this.#store.deleteUserData(userId),
 			},
 			now,
@@ -112,6 +121,7 @@ export class BuiltInBackend implements LocalBackend {
 		const fallback = backendPolicy(this.#store.db()).defaultBackend;
 		if (
 			!(fallback && this.owns(fallback)) ||
+			fallback.url === BUILTIN_BOOT_URL ||
 			this.collaborators.mailer.settings() === null
 		) {
 			return null;

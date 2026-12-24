@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.0.43](https://github.com/zedensix/nuvio-web/compare/v1.0.42...v1.0.43) (2026-12-23)
+
+### Features
+
+* **auth:** add NUVIO_DEFAULT_BACKEND boot seeding and first-admin bootstrap (#133) ([60d7252](https://github.com/zedensix/nuvio-web/commit/60d7252b73b6771dc04c58e3784c1e04be803e17))
+* **watch:** support Stremio addon type "collection" folder hubs (#132) ([36f3d03](https://github.com/zedensix/nuvio-web/commit/36f3d0320a8c52d7c25e2ae03547c153b7a5ae19))
+* **player:** add server-side ffmpeg transcode fallback for unsupported streams (#120) ([aec41ba](https://github.com/zedensix/nuvio-web/commit/aec41ba79587d62761b5b85a80a01252ae280075))
+* **watch:** add person filmography pages, role labels, and TMDB integration (#121) ([f8f8183](https://github.com/zedensix/nuvio-web/commit/f8f8183f5a3859f8d42405ab3506dd7208e56d45))
+* **profiles:** add PIN verification unlock for PIN-protected profiles (#119) ([cdba843](https://github.com/zedensix/nuvio-web/commit/cdba843f117b63c72b6d7a1e1cc6749b5c3f8270))
+
+### Bug Fixes
+
+* **ui:** handle the rejection when a page transition is skipped ([48833a0](https://github.com/zedensix/nuvio-web/commit/48833a06a2c6af7026824478d08187417782f24e))
+* **ci:** match the backend suffix when cleaning up the collections spec's sign-in event ([b417bcd](https://github.com/zedensix/nuvio-web/commit/b417bcd3be2f747d2c9ac73562190cbc98bbdc57))
+* **ci:** clean up the collections spec's sign-in event, install hadolint through mise and fix the stop hook ([cb5d787](https://github.com/zedensix/nuvio-web/commit/cb5d787166ee155f02fd8ca57fd709d4d72c5b18))
+* **home:** stop rescanning watch history per poster and rendering the whole library ([4757fc9](https://github.com/zedensix/nuvio-web/commit/4757fc9b65fc80299cce01c8e44fc1888e9e479e))
+* **player:** keep the same video element across episodes (#130) ([3dedded](https://github.com/zedensix/nuvio-web/commit/3deddedd620849fc67fb20b5871e5b14855465e3))
+* **player:** keep fullscreen and PiP when advancing to the next episode (#129) ([ddda7e6](https://github.com/zedensix/nuvio-web/commit/ddda7e6ce14e9e8d35e2e0cca5ad179f7339c870))
+* **deps:** update minor and patch updates (#125) ([7a527c0](https://github.com/zedensix/nuvio-web/commit/7a527c04cda1260834c6c29f8cc5168b51a7fb77))
+* **discover:** preserve loaded pages and scroll position on back navigation (#118) ([f7844e5](https://github.com/zedensix/nuvio-web/commit/f7844e5858308f47cfc51d1ebbc60ef390b31496))
+* **deps:** update dependency @sentry/browser to v11.28.0 (#71) ([d421e77](https://github.com/zedensix/nuvio-web/commit/d421e77b78abb4af8b04bedb5fdf4fc03954369b))
+* **player:** stop the surround fold-down clipping in the audio fix (#114) ([01f7d5d](https://github.com/zedensix/nuvio-web/commit/01f7d5d7c23868fa2236737fd6ff313794b9bb5b))
+* **collections:** keep the folder count readable on an accent pill (#117) ([42ecf7b](https://github.com/zedensix/nuvio-web/commit/42ecf7bd839f5f7e9130a92851ddeeabff145cc3))
+* **watch:** trust the meta's season and episode over parsed episode ids (#111) ([c1e3094](https://github.com/zedensix/nuvio-web/commit/c1e3094d045a7fc72134d498f54af6a85a87461f))
+* **player:** bump mediabunny to 1.66.8 to stop MKV audio drifting (#115) ([1391911](https://github.com/zedensix/nuvio-web/commit/13919110830bb242bd989380762d451d73948808))
+* **watch:** collapse duplicate continue-watching entries for one show (#112) ([7b0a832](https://github.com/zedensix/nuvio-web/commit/7b0a83240cce9821aa2198957eea65c6f819fe5c))
+* **downloads:** resume a download the OS froze instead of failing it (#113) ([d71cba8](https://github.com/zedensix/nuvio-web/commit/d71cba899d4bfa5da0d4f96c6b0b16cafa4cf6c2))
+* **deps:** update dependencies, drop unused ones and port the adapter patch ([713d1c4](https://github.com/zedensix/nuvio-web/commit/713d1c48f984b413258b10b2aec3d3ba406b167f))
+* **deps:** update dependency nodemailer to v10.6.4 (#106) ([02fbcd5](https://github.com/zedensix/nuvio-web/commit/02fbcd525e033b2c8cab82838d9eae3369b5b599))
+
+### Documentation
+
+* ORIGIN still overrides the request origin, leave it unset (#116) ([3dc9aae](https://github.com/zedensix/nuvio-web/commit/3dc9aae94b809eb58b546aa42db568c034fa7569))
+
 ## [1.0.42](https://github.com/zedensix/nuvio-web/compare/v1.0.41...v1.0.42) (2026-12-06)
 
 ### Features

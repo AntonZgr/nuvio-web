@@ -216,10 +216,12 @@
 	// The "My library" row reads the local store once it's authoritative so an
 	// add/remove (incl. a right-click action on any poster) reflects instantly —
 	// unless the store is authoritative-but-empty over a non-empty SSR payload.
+	// Capped like the catalog rows: "See all" has the rest.
+	const LIBRARY_ROW_LIMIT = 20;
 	const library = $derived(
 		sync.authoritative &&
 			(sync.library.length > 0 || (ssrLibrary ?? []).length === 0)
-			? sync.library.map((record) => ({
+			? sync.library.slice(0, LIBRARY_ROW_LIMIT).map((record) => ({
 					id: record.contentId,
 					type: record.contentType,
 					name: record.name,
@@ -227,7 +229,7 @@
 					releaseInfo: record.releaseInfo ?? undefined,
 					imdbRating: record.imdbRating ?? undefined,
 				}))
-			: (ssrLibrary ?? []),
+			: (ssrLibrary ?? []).slice(0, LIBRARY_ROW_LIMIT),
 	);
 
 	// Catalog rows are fetched by the load and streamed down with the page: the

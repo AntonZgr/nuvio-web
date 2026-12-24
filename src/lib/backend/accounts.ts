@@ -170,6 +170,21 @@ export class BackendAccounts {
 		);
 	}
 
+	/** Whether any of the normalized `emails` already exists on the built-in backend. */
+	hasAnyUser(emails: readonly string[]): boolean {
+		if (emails.length === 0) {
+			return false;
+		}
+		const placeholders = emails.map(() => "?").join(", ");
+		return (
+			this.#db()
+				.query<{ present: number }, string[]>(
+					`SELECT 1 AS present FROM backend_users WHERE email IN (${placeholders}) LIMIT 1`,
+				)
+				.get(...emails) !== null
+		);
+	}
+
 	/** Null when the email is taken. */
 	createUser(
 		email: string,

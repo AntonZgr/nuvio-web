@@ -102,8 +102,10 @@ generated once and shown on the **Built-in backend** card with copy buttons,
 next to its account count. The key is public, like any Supabase publishable key:
 it only says which backend a client means, the access token says who is calling.
 
-To make it the default, create your own account on it from the card first (admin
-emails can't sign up through its API, see [Security](security)), then press
+To make it the default, either set `NUVIO_DEFAULT_BACKEND=builtin` before first
+boot (letting the first `NUVIO_ADMIN_EMAILS` user register directly on
+`/auth/sign-up`), or sign in with your existing account, create your own
+built-in account from this card first (see [Security](security)), and press
 **Use as the default backend**. That is the same switch as typing it into
 **Default backend**: everyone on the previous default is signed out and signs up
 again here, starting with an empty library, since data on this server is kept

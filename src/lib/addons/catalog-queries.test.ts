@@ -158,6 +158,21 @@ describe("homeCatalogRows", () => {
 		expect(rows[0].metas).toHaveLength(20);
 	});
 
+	it("keeps only what a row shows of each title", async () => {
+		const shown = { id: "m1", type: "series", name: "Lost", genres: ["Drama"] };
+		const client = source({
+			getCatalog: vi.fn(async () => ({
+				metas: [{ ...shown, videos: [{ id: "m1:1:1" }], app_extras: {} }],
+				from: { addonId: "a", addon: { manifest: { name: "A" } } },
+			})),
+		});
+		const [row] = await homeCatalogRows(
+			client,
+			registryWith([ref({ id: "x" })]),
+		);
+		expect(row.metas).toEqual([shown]);
+	});
+
 	it("never has more than a handful of catalog fetches in flight", async () => {
 		let active = 0;
 		let peak = 0;

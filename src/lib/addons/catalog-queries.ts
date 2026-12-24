@@ -78,6 +78,23 @@ export type HomeRowSlot = Omit<HomeRow, "metas"> & {
 	metas: Promise<MetaPreview[]>;
 };
 
+/** The fields a row and the hero show: addons also send cast, episodes and more. */
+function rowPreview(meta: MetaPreview): MetaPreview {
+	return {
+		id: meta.id,
+		type: meta.type,
+		name: meta.name,
+		poster: meta.poster,
+		posterShape: meta.posterShape,
+		background: meta.background,
+		logo: meta.logo,
+		description: meta.description,
+		releaseInfo: meta.releaseInfo,
+		imdbRating: meta.imdbRating,
+		genres: meta.genres,
+	};
+}
+
 /**
  * The home screen's catalog rows, each fetching its catalog behind a shared
  * concurrency gate, so a row paints as soon as its own addon answers instead
@@ -116,7 +133,7 @@ export function homeCatalogSlots(
 				ref.addonId,
 			),
 		)
-			.then((result) => (result?.metas ?? []).slice(0, 20))
+			.then((result) => (result?.metas ?? []).slice(0, 20).map(rowPreview))
 			.catch(() => []),
 	}));
 }

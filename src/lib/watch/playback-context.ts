@@ -175,6 +175,25 @@ export function titleProgressFor(
 	return out;
 }
 
+/** Every id a movie counts as watched under, by the same rules as `titleProgressFor`. */
+export function watchedMovieIds(
+	rows: readonly ProgressLike[],
+	history: readonly HistoryLike[],
+): Set<string> {
+	const ids = new Set<string>();
+	for (const row of rows) {
+		if (progressEntry(row).completed) {
+			ids.add(row.contentId).add(row.videoId);
+		}
+	}
+	for (const entry of history) {
+		if (!slotKey(entry.season, entry.episode)) {
+			ids.add(entry.contentId);
+		}
+	}
+	return ids;
+}
+
 /** The videos a history entry marks watched: the movie, or the episodes at its `SxEy`. */
 function historyTargets(
 	entry: HistoryLike,

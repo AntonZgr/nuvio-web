@@ -17,7 +17,11 @@ import { NUVIO_BASE_URL } from "#lib/nuvio/index.js";
 const CUSTOM_ALLOWED_KEY = "backends.custom_allowed";
 const DEFAULT_URL_KEY = "backends.default_url";
 const DEFAULT_KEY_KEY = "backends.default_key";
+const DEFAULT_SEEDED_KEY = "backends.default_seeded";
 const CONFIRM_EMAIL_KEY = "builtin_backend.confirm_email";
+
+/** Placeholder URL written when `NUVIO_DEFAULT_BACKEND=builtin` seeds at boot before any request origin exists. */
+export const BUILTIN_BOOT_URL = "http://localhost/api/nuvio";
 
 export interface BackendPolicy {
 	/** Whether a user may type in a backend of their own at sign-in. */
@@ -120,6 +124,27 @@ export function setDefaultBackend(
 	const official = backend === null || backend.url === NUVIO_BASE_URL;
 	writeSetting(db, DEFAULT_URL_KEY, official ? null : backend.url);
 	writeSetting(db, DEFAULT_KEY_KEY, official ? null : backend.publishableKey);
+	writeSetting(db, DEFAULT_SEEDED_KEY, "1");
+}
+
+/** Whether a default backend has already been configured (from boot seeding or `/admin`). */
+export function isDefaultBackendSeeded(db: Database): boolean {
+	return (
+		setting(db, DEFAULT_SEEDED_KEY) === "1" ||
+		setting(db, DEFAULT_URL_KEY) !== null
+	);
+}
+
+/** Seeds the boot default backend once unless already set or reset on `/admin`. */
+export function seedDefaultBackendUnlessSet(
+	db: Database,
+	backend: { url: string; publishableKey: string },
+): boolean {
+	if (isDefaultBackendSeeded(db)) {
+		return false;
+	}
+	setDefaultBackend(db, backend);
+	return true;
 }
 
 /** Whether the built-in backend makes new accounts confirm their email first. Off by default. */

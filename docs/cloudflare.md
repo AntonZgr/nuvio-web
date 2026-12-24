@@ -128,7 +128,7 @@ deliberately public instance.
 | `ACCESS_DISABLED`     | `vars`     | `true` to skip the Access check                               |
 | `NUVIO_SESSION_SECRET`| secret     | 32+ characters; generated and stored once if unset            |
 | `NUVIO_ADMIN_EMAILS`  | `vars`     | As on Docker ([Configuration](configuration))                 |
-| `NUVIO_LOG_LEVEL`, `NUVIO_LOG_FORMAT`, `NUVIO_ALLOW_CUSTOM_BACKENDS`, `NUVIO_SENTRY_DSN` | `vars` | As on Docker |
+| `NUVIO_LOG_LEVEL`, `NUVIO_LOG_FORMAT`, `NUVIO_ALLOW_CUSTOM_BACKENDS`, `NUVIO_DEFAULT_BACKEND`, `NUVIO_DEFAULT_BACKEND_KEY`, `NUVIO_SENTRY_DSN` | `vars` | As on Docker (the default-backend seed runs once, when the Durable Object first starts) |
 
 `NUVIO_DATA_DIR`, `NUVIO_DOWNLOADS_DIR` and `NUVIO_REDIS_URL` don't apply: the
 data lives in the Durable Object, server downloads are a desktop-app feature,

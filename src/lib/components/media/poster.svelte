@@ -20,7 +20,6 @@
 	import { m } from "#lib/i18n/index.js";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { cn } from "#lib/utils.js";
-	import { titleProgressFor } from "#lib/watch/playback-context.js";
 	import { parseRuntimeMs } from "#lib/watch/runtime.js";
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
@@ -99,13 +98,7 @@
 			sync.isInLibrary(contentType, item.id),
 	);
 	const watched = $derived(
-		!isCollection &&
-			contentType === "movie" &&
-			Boolean(
-				titleProgressFor(sync.progress, "movie", item.id, {
-					history: sync.history,
-				})[item.id]?.completed,
-			),
+		!isCollection && contentType === "movie" && sync.isMovieWatched(item.id),
 	);
 
 	// The visible text comes first, in the order it renders (WCAG 2.5.3, label in name).

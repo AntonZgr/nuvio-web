@@ -12,6 +12,7 @@ import {
 	resumeRowFor,
 	resumeTarget,
 	titleProgressFor,
+	watchedMovieIds,
 } from "./playback-context.ts";
 
 function video(over: Partial<MetaVideo>): MetaVideo {
@@ -514,6 +515,45 @@ describe("titleProgressFor", () => {
 			expect(map["kitsu:10:12"]).toEqual({ fraction: 1, completed: true });
 			expect(map["kitsu:20:12"]).toBeUndefined();
 		});
+	});
+});
+
+describe("watchedMovieIds", () => {
+	const row = {
+		contentId: "tt1",
+		videoId: "tt1",
+		season: null,
+		episode: null,
+		position: 95 * 60_000,
+		duration: 100 * 60_000,
+	};
+	const rows = [
+		row,
+		{ ...row, contentId: "tt2", videoId: "tmdb:2" },
+		{ ...row, contentId: "tt3", videoId: "tt3", position: 60_000 },
+		{ ...row, contentId: "tt4", videoId: "tt4", position: 0, duration: 0 },
+		{ ...row, contentId: "tt5", videoId: "tt5", position: 50, duration: 50 },
+	];
+	const history = [
+		{ contentId: "tt3", season: null, episode: null },
+		{ contentId: "tt6", season: 1, episode: 2 },
+	];
+
+	it("takes completed rows under both ids, and history without an episode", () => {
+		expect([...watchedMovieIds(rows, history)].sort()).toEqual([
+			"tmdb:2",
+			"tt1",
+			"tt2",
+			"tt3",
+		]);
+	});
+
+	it("agrees with titleProgressFor on every id", () => {
+		const watched = watchedMovieIds(rows, history);
+		for (const id of ["tt1", "tt2", "tmdb:2", "tt3", "tt4", "tt5", "tt6"]) {
+			const entry = titleProgressFor(rows, "movie", id, { history })[id];
+			expect(watched.has(id), id).toBe(entry?.completed ?? false);
+		}
 	});
 });
 
