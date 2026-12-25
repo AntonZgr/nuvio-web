@@ -20,7 +20,7 @@
         "@inlang/paraglide-js": "3.5.0",
         "@internationalized/date": "3.12.4",
         "@j178/prek": "0.6.1",
-        "@lucide/svelte": "1.94.0",
+        "@lucide/svelte": "1.96.0",
         "@playwright/test": "1.66.1",
         "@sveltejs/adapter-bun": "1.0.3",
         "@sveltejs/adapter-cloudflare": "10.0.1",
@@ -334,7 +334,7 @@
 
     "@lix-js/sdk": ["@lix-js/sdk@0.20.1", "", { "dependencies": { "@bytecodealliance/jco-transpile": "0.13.0", "binaryen": "130.0.0", "fflate": "^0.8.3" } }, "sha512-oscOFP8Cr1My6Wh2KVYC9+aJ1mHs+d7vnD+7PPJaA4L+Y1FR37Sm99SrFGfvUizaj/XtRi2GlDF2IOFt9iXMNQ=="],
 
-    "@lucide/svelte": ["@lucide/svelte@1.94.0", "", { "peerDependencies": { "svelte": "^5" } }, "sha512-mS8AiC38M0lZ25gve4k4Fyw9K5ATWZlcbTOSRoaXsxqXTcVH0Xkxek7Pdk84Kac3sl7FXQn1wK/ItvCFD4ufyg=="],
+    "@lucide/svelte": ["@lucide/svelte@1.96.0", "", { "peerDependencies": { "svelte": "^5" } }, "sha512-09vECdzXYnTJjpWJ4UXd0o8ASHncTxHi8nF9RyIx/E0s8JK51PQIbr2+Unbu8PpnDDR7PJmDEb9CktdepF/ulA=="],
 
     "@mediabunny/ac3": ["@mediabunny/ac3@1.66.8", "", { "peerDependencies": { "mediabunny": "^1.0.0" } }, "sha512-CCQPIRmLTiWP0/uNpc4N69o65bsYPm6XKDSZD7gh9sUBCEg6QyEBPWQQatv8QELILvYujeV1uM8xawqSnc6CDQ=="],
 
