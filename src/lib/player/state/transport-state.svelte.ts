@@ -1,3 +1,6 @@
+import { untrack } from "svelte";
+import { createPlayheadWatch } from "#lib/player/playhead-watch.js";
+
 export interface PlayerTransportState {
 	paused: boolean;
 	currentTime: number;
@@ -41,6 +44,18 @@ export function createPlayerTransportState(deps: {
 		if (video) {
 			video.playbackRate = state.rate;
 		}
+	});
+
+	// WebKitGTK can play on after a seek without ever firing `canplay` or
+	// `playing`: a playhead that keeps moving lowers the loader too.
+	const isPlaying = createPlayheadWatch();
+	$effect(() => {
+		const time = state.currentTime;
+		untrack(() => {
+			if (isPlaying(time, state.loading && !deps.video()?.seeking)) {
+				state.loading = false;
+			}
+		});
 	});
 
 	return state;
