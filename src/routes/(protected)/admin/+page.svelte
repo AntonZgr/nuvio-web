@@ -14,6 +14,7 @@
 	import { streamed } from "#lib/core/stream.svelte.js";
 	import { pageTitle } from "#lib/core/title.svelte.js";
 	import { m } from "#lib/i18n/index.js";
+	import { theme } from "#lib/settings/theme.svelte.js";
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
@@ -32,6 +33,15 @@
 		emailEnabled: false,
 	});
 	const smtp = streamed(() => data.smtp, null);
+	const ffmpegAvailable = streamed(() => data.ffmpegAvailable, true);
+
+	// Outside the app layout, which seeds the theme everywhere else.
+	const storedTheme = streamed(() => data.theme, null);
+	$effect(() => {
+		if (storedTheme.current) {
+			theme.seed(storedTheme.current.ui, storedTheme.current.profileKey);
+		}
+	});
 	const unread = $derived(
 		notifications.current.items.filter((item) => !item.read).length,
 	);
@@ -99,7 +109,9 @@
         activeDays={data.activeDays}
         signInDays={data.signInDays}
         newAccountDays={data.newAccountDays}
-        playDays={data.playDays}
+        watchDays={data.watchDays}
+        saveDays={data.saveDays}
+        savedTitles={data.savedTitles}
         weeks={data.weeks}
         topTitles={data.topTitles}
       />
@@ -109,6 +121,7 @@
     </Tabs.Content>
     <Tabs.Content value="notifications">
       <NotificationsTab
+        ready={notifications.ready}
         items={notifications.current.items}
         emailEnabled={notifications.current.emailEnabled}
         smtpConfigured={smtp.current !== null}
@@ -118,7 +131,7 @@
       <SettingsTab
         locked={data.locked}
         serverTranscodeEnabled={data.serverTranscodeEnabled}
-        ffmpegAvailable={data.ffmpegAvailable}
+        ffmpegAvailable={ffmpegAvailable.current}
         allowlist={data.allowlist}
         admins={data.admins}
         smtp={smtp.current}

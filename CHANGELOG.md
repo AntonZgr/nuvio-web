@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.44](https://github.com/zedensix/nuvio-web/compare/v1.0.43...v1.0.44) (2026-12-26)
+
+### Features
+
+* **desktop:** support mise run install on Linux ([c0a3569](https://github.com/zedensix/nuvio-web/commit/c0a35694b2f6c2217c635f9201c39cd1eb87fc9e))
+
+### Bug Fixes
+
+* **player:** lower the loader when playback resumes after a seek without an event ([c6e2814](https://github.com/zedensix/nuvio-web/commit/c6e2814d3919af1f50bfd44412e7f9a63a4664a1))
+
 ## [1.0.43](https://github.com/zedensix/nuvio-web/compare/v1.0.42...v1.0.43) (2026-12-23)
 
 ### Features

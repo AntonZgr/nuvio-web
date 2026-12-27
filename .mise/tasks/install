@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-#MISE description="Build the desktop app from this checkout and install it (macOS)"
+#MISE description="Build the desktop app from this checkout and install it (macOS, Linux)"
 set -euo pipefail
-if [ "$(uname -s)" != "Darwin" ]; then
-  echo "mise run install only installs on macOS for now: build with 'bun run build:desktop' and run the installer in desktop/artifacts." >&2
+platform="$(uname -s)"
+if [ "$platform" != "Darwin" ] && [ "$platform" != "Linux" ]; then
+  echo "mise run install only installs on macOS and Linux: build with 'bun run build:desktop' and run the installer in desktop/artifacts." >&2
   exit 1
 fi
 bun install --frozen-lockfile
@@ -11,6 +12,40 @@ rm -rf "$unpacked"
 # desktop/scripts/post-build.ts moves the app there and fails the build on
 # purpose, before Hutch compresses it.
 NUVIO_UNPACKED_DIR="$unpacked" bun run build:desktop || true
+
+if [ "$platform" = "Linux" ]; then
+  app="$unpacked/NuvioWeb"
+  if [ ! -x "$app/bin/launcher" ]; then
+    echo "No app in $unpacked: the build failed before post-build.ts." >&2
+    exit 1
+  fi
+  # Where the release's installer puts it. The library and sessions live in
+  # $root too: only $root/app may be replaced.
+  data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+  root="$data_home/com.zedensix.nuvio-web/stable"
+  installed="$root/app"
+  mkdir -p "$root" "$data_home/applications"
+  rm -rf "$installed.new"
+  cp -a "$app" "$installed.new"
+  pkill -TERM -f "^$installed/bin/bun" || true
+  for _ in $(seq 30); do
+    pgrep -f "^$installed/" >/dev/null || break
+    sleep 0.5
+  done
+  if pgrep -f "^$installed/" >/dev/null; then
+    rm -rf "$installed.new"
+    echo "Nuvio Web is still running: quit it and run this again." >&2
+    exit 1
+  fi
+  rm -rf "$installed"
+  mv "$installed.new" "$installed"
+  sed -e "s|^Exec=.*|Exec=\"$installed/bin/launcher\"|" \
+    -e "s|^Icon=.*|Icon=$installed/Resources/appIcon.png|" \
+    "$installed/NuvioWeb.desktop" > "$data_home/applications/NuvioWeb.desktop"
+  echo "Installed $installed"
+  exit 0
+fi
+
 app="$(find "$unpacked" -maxdepth 1 -name '*.app' -print -quit 2>/dev/null || true)"
 if [ -z "$app" ]; then
   echo "No app in $unpacked: the build failed before post-build.ts." >&2

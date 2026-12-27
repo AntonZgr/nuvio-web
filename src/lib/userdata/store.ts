@@ -41,6 +41,8 @@ CREATE INDEX IF NOT EXISTS userdata_records_seq
 	ON userdata_records (user_id, profile_id, entity, seq);
 CREATE INDEX IF NOT EXISTS userdata_records_entity_updated
 	ON userdata_records (entity, updated_at);
+CREATE INDEX IF NOT EXISTS userdata_records_content
+	ON userdata_records (entity, json_extract(record, '$.contentId'));
 
 CREATE TABLE IF NOT EXISTS userdata_profiles (
 	user_id          TEXT NOT NULL,

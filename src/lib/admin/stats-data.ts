@@ -17,7 +17,10 @@ export interface StatsOverview {
 	totalAccounts: number;
 	liveSessions: number;
 	plays: Comparison;
+	moviesPlayed: Comparison;
+	episodesPlayed: Comparison;
 	hoursWatched: Comparison;
+	titlesSaved: number;
 }
 
 /** One bar of a daily chart. `day` is `YYYY-MM-DD`, UTC. */
@@ -31,6 +34,18 @@ export interface WeekSplit {
 	weekStart: string;
 	newPeople: number;
 	returningPeople: number;
+}
+
+export interface WatchDays {
+	plays: DayValue[];
+	hours: DayValue[];
+}
+
+export interface SavedTitle {
+	contentId: string;
+	contentType: string;
+	name: string;
+	accounts: number;
 }
 
 export interface TopTitle {
@@ -53,6 +68,17 @@ function startOfUtcDay(timestamp: number): number {
 // duration (the player's own ticks never land there), so it isn't a play.
 const PLAYED = `NOT (json_extract(record, '$.duration') > 0
 	AND json_extract(record, '$.position') = json_extract(record, '$.duration'))`;
+
+const WATCHED_MS = `SUM(MIN(
+	json_extract(record, '$.position'),
+	CASE WHEN json_extract(record, '$.duration') > 0
+		THEN json_extract(record, '$.duration')
+		ELSE json_extract(record, '$.position') END
+))`;
+
+function toHours(milliseconds: number | null): number {
+	return Math.round(((milliseconds ?? 0) / MS_PER_HOUR) * 10) / 10;
+}
 
 function hasUserData(db: Database): boolean {
 	return (
@@ -99,19 +125,18 @@ function watchTotals(
 	db: Database,
 	from: number,
 	to: number,
-): { plays: number; hours: number } {
+): { plays: number; movies: number; hours: number } {
 	if (!hasUserData(db)) {
-		return { plays: 0, hours: 0 };
+		return { plays: 0, movies: 0, hours: 0 };
 	}
 	const row = db
-		.query<{ plays: number; watched: number | null }, [number, number]>(
+		.query<
+			{ plays: number; movies: number | null; watched: number | null },
+			[number, number]
+		>(
 			`SELECT COUNT(*) AS plays,
-				SUM(MIN(
-					json_extract(record, '$.position'),
-					CASE WHEN json_extract(record, '$.duration') > 0
-						THEN json_extract(record, '$.duration')
-						ELSE json_extract(record, '$.position') END
-				)) AS watched
+				SUM(json_extract(record, '$.contentType') = 'movie') AS movies,
+				${WATCHED_MS} AS watched
 			FROM userdata_records
 			WHERE entity = 'progress' AND deleted = 0 AND ${PLAYED}
 				AND updated_at >= ? AND updated_at < ?`,
@@ -119,8 +144,22 @@ function watchTotals(
 		.get(from, to);
 	return {
 		plays: row?.plays ?? 0,
-		hours: Math.round(((row?.watched ?? 0) / MS_PER_HOUR) * 10) / 10,
+		movies: row?.movies ?? 0,
+		hours: toHours(row?.watched ?? null),
 	};
+}
+
+function savedTotal(db: Database): number {
+	if (!hasUserData(db)) {
+		return 0;
+	}
+	return (
+		db
+			.query<{ count: number }, []>(
+				"SELECT COUNT(*) AS count FROM userdata_records WHERE entity = 'library' AND deleted = 0",
+			)
+			.get()?.count ?? 0
+	);
 }
 
 export function statsOverview(db: Database, now = Date.now()): StatsOverview {
@@ -153,10 +192,19 @@ export function statsOverview(db: Database, now = Date.now()): StatsOverview {
 				)
 				.get(Math.floor(now / 1000) - 30 * SECONDS_PER_DAY)?.count ?? 0,
 		plays: { current: currentWatch.plays, previous: previousWatch.plays },
+		moviesPlayed: {
+			current: currentWatch.movies,
+			previous: previousWatch.movies,
+		},
+		episodesPlayed: {
+			current: currentWatch.plays - currentWatch.movies,
+			previous: previousWatch.plays - previousWatch.movies,
+		},
 		hoursWatched: {
 			current: currentWatch.hours,
 			previous: previousWatch.hours,
 		},
+		titlesSaved: savedTotal(db),
 	};
 }
 
@@ -238,7 +286,41 @@ export function newAccountsPerDay(
 	);
 }
 
-export function playsPerDay(
+export function watchPerDay(
+	db: Database,
+	days = 90,
+	now = Date.now(),
+): WatchDays {
+	const rows = hasUserData(db)
+		? db
+				.query<
+					{ day: string; plays: number; people: number; watched: number },
+					[number]
+				>(
+					`SELECT strftime('%Y-%m-%d', updated_at / 1000, 'unixepoch') AS day,
+						COUNT(*) AS plays, COUNT(DISTINCT user_id) AS people,
+						${WATCHED_MS} AS watched
+					FROM userdata_records
+					WHERE entity = 'progress' AND deleted = 0 AND ${PLAYED} AND updated_at >= ?
+					GROUP BY day`,
+				)
+				.all(firstDay(now, days))
+		: [];
+	return {
+		plays: fillDays(
+			now,
+			days,
+			rows.map((row) => ({ ...row, value: row.plays })),
+		),
+		hours: fillDays(
+			now,
+			days,
+			rows.map((row) => ({ ...row, value: toHours(row.watched) })),
+		),
+	};
+}
+
+export function savesPerDay(
 	db: Database,
 	days = 90,
 	now = Date.now(),
@@ -251,7 +333,7 @@ export function playsPerDay(
 			`SELECT strftime('%Y-%m-%d', updated_at / 1000, 'unixepoch') AS day,
 				COUNT(*) AS value, COUNT(DISTINCT user_id) AS people
 			FROM userdata_records
-			WHERE entity = 'progress' AND deleted = 0 AND ${PLAYED} AND updated_at >= ?
+			WHERE entity = 'library' AND deleted = 0 AND updated_at >= ?
 			GROUP BY day`,
 		)
 		.all(firstDay(now, days));
@@ -302,6 +384,17 @@ export function weeklyNewAndReturning(
 	return out;
 }
 
+function titleNames(db: Database): (contentId: string) => string {
+	const named = db.query<{ name: string }, [string, string]>(
+		`SELECT COALESCE(json_extract(record, '$.title'), json_extract(record, '$.name')) AS name
+		FROM userdata_records
+		WHERE entity = ? AND json_extract(record, '$.contentId') = ? AND name <> ''
+		LIMIT 1`,
+	);
+	return (id) =>
+		(named.get("library", id) ?? named.get("history", id))?.name ?? id;
+}
+
 export function topTitles(
 	db: Database,
 	days = 7,
@@ -332,31 +425,40 @@ export function topTitles(
 			LIMIT ?`,
 		)
 		.all(now - days * MS_PER_DAY, limit);
-	if (top.length === 0) {
-		return [];
-	}
-	const ids = top.map((row) => row.content_id);
-	const names = new Map<string, string>();
-	const rows = db
-		.query<{ content_id: string; name: string | null }, string[]>(
-			`SELECT json_extract(record, '$.contentId') AS content_id,
-				COALESCE(json_extract(record, '$.title'), json_extract(record, '$.name')) AS name
-			FROM userdata_records
-			WHERE entity IN ('history', 'library')
-				AND json_extract(record, '$.contentId') IN (${ids.map(() => "?").join(", ")})
-			ORDER BY entity DESC`,
-		)
-		.all(...ids);
-	for (const row of rows) {
-		if (row.name && !names.has(row.content_id)) {
-			names.set(row.content_id, row.name);
-		}
-	}
+	const nameOf = titleNames(db);
 	return top.map((row) => ({
 		contentId: row.content_id,
 		contentType: row.content_type,
-		name: names.get(row.content_id) ?? row.content_id,
+		name: nameOf(row.content_id),
 		accounts: row.accounts,
 		plays: row.plays,
 	}));
+}
+
+export function mostSavedTitles(db: Database, limit = 10): SavedTitle[] {
+	if (!hasUserData(db)) {
+		return [];
+	}
+	const nameOf = titleNames(db);
+	return db
+		.query<
+			{ content_id: string; content_type: string; accounts: number },
+			[number]
+		>(
+			`SELECT json_extract(record, '$.contentId') AS content_id,
+				MAX(json_extract(record, '$.contentType')) AS content_type,
+				COUNT(DISTINCT user_id) AS accounts
+			FROM userdata_records
+			WHERE entity = 'library' AND deleted = 0
+			GROUP BY content_id
+			ORDER BY accounts DESC, content_id
+			LIMIT ?`,
+		)
+		.all(limit)
+		.map((row) => ({
+			contentId: row.content_id,
+			contentType: row.content_type,
+			name: nameOf(row.content_id),
+			accounts: row.accounts,
+		}));
 }

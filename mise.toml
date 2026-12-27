@@ -1,6 +1,6 @@
 [tools]
 bun = "1.5.0"
-hadolint = "2.15.1"
+hadolint = "2.17.0"
 
 [env]
 # Blank desktop window on Linux + NVIDIA otherwise; only WebKitGTK reads it.

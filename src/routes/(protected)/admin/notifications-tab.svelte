@@ -15,10 +15,12 @@
 	} from "./admin.remote.ts";
 
 	let {
+		ready,
 		items,
 		emailEnabled,
 		smtpConfigured,
 	}: {
+		ready: boolean;
 		items: StoredNotification[];
 		emailEnabled: boolean;
 		smtpConfigured: boolean;
@@ -79,7 +81,9 @@
       {/if}
     </Card.Header>
     <Card.Content>
-      {#if items.length === 0}
+      {#if !ready}
+        <p class="text-sm text-muted-foreground">{m.common_loading()}</p>
+      {:else if items.length === 0}
         <EmptyState icon={BellIcon} title={m.admin_notifications_empty()} />
       {:else}
         <ul class="flex flex-col divide-y divide-foreground/10">

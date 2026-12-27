@@ -10,11 +10,13 @@ import {
 } from "./admin-data.ts";
 import {
 	activePerDay,
+	mostSavedTitles,
 	newAccountsPerDay,
-	playsPerDay,
+	savesPerDay,
 	signInsPerDay,
 	statsOverview,
 	topTitles,
+	watchPerDay,
 	weeklyNewAndReturning,
 } from "./stats-data.ts";
 
@@ -159,13 +161,17 @@ describe("statsOverview", () => {
 
 		const stats = statsOverview(db, NOW);
 		expect(stats.plays).toEqual({ current: 2, previous: 1 });
+		expect(stats.moviesPlayed).toEqual({ current: 2, previous: 1 });
+		expect(stats.episodesPlayed).toEqual({ current: 0, previous: 0 });
 		expect(stats.hoursWatched).toEqual({ current: 2.5, previous: 0.5 });
 	});
 
 	it("answers with zeroes before any user data exists", () => {
 		const stats = statsOverview(db, NOW);
 		expect(stats.plays).toEqual({ current: 0, previous: 0 });
-		expect(playsPerDay(db, 3, NOW).map((day) => day.value)).toEqual([0, 0, 0]);
+		expect(watchPerDay(db, 3, NOW).plays.map((day) => day.value)).toEqual([
+			0, 0, 0,
+		]);
 		expect(topTitles(db, 7, 10, NOW)).toEqual([]);
 	});
 });
@@ -181,14 +187,14 @@ describe("newAccountsPerDay", () => {
 	});
 });
 
-describe("playsPerDay", () => {
+describe("watchPerDay", () => {
 	it("counts progress rows per day and the accounts behind them", () => {
 		createUserData();
 		putRecord("u1", "progress", progress("tt1", 1, 2), NOW);
 		putRecord("u1", "progress", progress("tt2", 1, 2), NOW);
 		putRecord("u2", "progress", progress("tt1", 1, 2), NOW);
 		putRecord("u2", "history", { contentId: "tt1" }, NOW);
-		expect(playsPerDay(db, 1, NOW)).toEqual([
+		expect(watchPerDay(db, 1, NOW).plays).toEqual([
 			{ day: "2026-09-17", value: 3, people: 2 },
 		]);
 	});
@@ -198,7 +204,7 @@ describe("playsPerDay", () => {
 		putRecord("u1", "progress", progress("tt1", 1, 2), NOW);
 		putRecord("u1", "progress", progress("tt2", 60_000, 60_000), NOW);
 		putRecord("u2", "progress", progress("tt3", 60_000, 60_000), NOW);
-		expect(playsPerDay(db, 1, NOW)).toEqual([
+		expect(watchPerDay(db, 1, NOW).plays).toEqual([
 			{ day: "2026-09-17", value: 1, people: 1 },
 		]);
 	});
@@ -266,6 +272,39 @@ describe("topTitles", () => {
 				accounts: 1,
 				plays: 1,
 			},
+		]);
+	});
+});
+
+describe("watchPerDay hours", () => {
+	it("sums the positions reached, capped at the duration", () => {
+		createUserData();
+		putRecord("u1", "progress", progress("tt1", 3_600_000, 7_200_000), NOW);
+		putRecord("u2", "progress", progress("tt2", 9_000_000, 5_400_000), NOW);
+		expect(watchPerDay(db, 1, NOW).hours).toEqual([
+			{ day: "2026-09-17", value: 2.5, people: 2 },
+		]);
+	});
+});
+
+describe("saved titles", () => {
+	it("counts library rows per day and ranks titles by accounts", () => {
+		createUserData();
+		const saved = (contentId: string, name: string) => ({
+			contentId,
+			contentType: "movie",
+			name,
+		});
+		putRecord("u1", "library", saved("tt1", "One"), NOW - DAY);
+		putRecord("u1", "library", saved("tt2", "Two"), NOW);
+		putRecord("u2", "library", saved("tt2", "Two"), NOW);
+		putRecord("u3", "history", saved("tt1", "One"), NOW);
+
+		expect(savesPerDay(db, 2, NOW).map((day) => day.value)).toEqual([1, 2]);
+		expect(statsOverview(db, NOW).titlesSaved).toBe(3);
+		expect(mostSavedTitles(db)).toEqual([
+			{ contentId: "tt2", contentType: "movie", name: "Two", accounts: 2 },
+			{ contentId: "tt1", contentType: "movie", name: "One", accounts: 1 },
 		]);
 	});
 });

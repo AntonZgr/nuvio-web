@@ -126,8 +126,9 @@ same SQLite file, so the data volume backup covers it.
 ## Dashboard
 
 Everything on it is an SQL aggregate over data this server already stores; no
-number comes from Nuvio. Each block streams on its own, so a slow one never
-holds up the rest. Days are UTC. A person is counted by their folded email.
+number comes from Nuvio. The page goes out first, then the blocks stream in one
+at a time, cheapest first. Days are UTC. A person is counted by their folded
+email.
 
 **Key numbers**, each against the period before it:
 
@@ -142,23 +143,28 @@ holds up the rest. Days are UTC. A person is counted by their folded email.
   this server cannot tell a Nuvio sign-up from a first visit.
 - **Accounts**: everyone who ever signed in here, with the number of signed-in
   devices (sessions used in the last 30 days).
-- **Videos played** and **Hours watched**: watch-progress rows last played in
-  the last 7 days, and the positions reached on them (capped at the duration).
-  Only the latest state of each video is stored, so a video played on Monday and
-  again on Friday counts once, on Friday. An episode marked as watched (its
-  position written exactly at its duration) is neither a play nor watch time:
-  marking a season would otherwise add a whole season in one click. Treat it as
-  "how much was watched", not as an exact play log.
+- **Videos played**, split into **Movies played** and **Episodes played**, and
+  **Hours watched**: watch-progress rows last played in the last 7 days, and the
+  positions reached on them (capped at the duration). Only the latest state of
+  each video is stored, so a video played on Monday and again on Friday counts
+  once, on Friday. An episode marked as watched (its position written exactly at
+  its duration) is neither a play nor watch time: marking a season would
+  otherwise add a whole season in one click. Treat it as "how much was watched",
+  not as an exact play log.
+
+- **Titles saved**: every title in a library on this server, all accounts added
+  up.
 
 **Most watched this week**: titles with progress or history in the last 7 days,
 ranked by how many accounts played them, named from the library or history
-records. **Returning and new people**: everyone active in each of the last eight
-7-day blocks, split by whether it was their first block on this server.
+records. **Most saved titles**: the titles in the most accounts' libraries.
+**Returning and new people**: everyone active in each of the last eight 7-day
+blocks, split by whether it was their first block on this server.
 
 Below a **Last 30 / 90 days** switch that scopes every chart under it: active
 people per day (the headline is the busiest day), then sign-ins, new accounts,
-and videos played per day with the accounts behind them (each headline is the
-total over the window, not a daily figure).
+videos played, hours watched and titles saved per day with the accounts behind
+them (each headline is the total over the window, not a daily figure).
 
 Days with nothing are drawn as gaps rather than skipped: a chart built only from
 the days that have rows draws a quiet week as a continuous line and

@@ -21,8 +21,8 @@ const { NUVIO_UNPACKED_DIR, ELECTROBUN_BUILD_DIR, ELECTROBUN_APP_NAME } =
  * URL the updater never checks, so they're written as Hutch would. The hash
  * only has to differ from a release's; the updater's version check does the rest.
  */
-function finishVersionFile(app: string) {
-	const file = join(app, "Contents", "Resources", "version.json");
+function finishVersionFile(resources: string) {
+	const file = join(resources, "version.json");
 	const name = ELECTROBUN_APP_NAME ?? "";
 	writeFileSync(
 		file,
@@ -39,13 +39,13 @@ function finishVersionFile(app: string) {
 if (NUVIO_UNPACKED_DIR && ELECTROBUN_BUILD_DIR) {
 	mkdirSync(NUVIO_UNPACKED_DIR, { recursive: true });
 	for (const name of readdirSync(ELECTROBUN_BUILD_DIR)) {
+		const app = join(ELECTROBUN_BUILD_DIR, name);
 		if (name.endsWith(".app")) {
-			finishVersionFile(join(ELECTROBUN_BUILD_DIR, name));
+			finishVersionFile(join(app, "Contents", "Resources"));
+		} else if (process.platform === "linux") {
+			finishVersionFile(join(app, "Resources"));
 		}
-		renameSync(
-			join(ELECTROBUN_BUILD_DIR, name),
-			join(NUVIO_UNPACKED_DIR, name),
-		);
+		renameSync(app, join(NUVIO_UNPACKED_DIR, name));
 	}
 	process.exit(1);
 }

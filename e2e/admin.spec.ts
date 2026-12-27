@@ -33,6 +33,25 @@ test("admin: the dashboard and the access controls render", async ({
 	expect(errors, "runtime errors").toEqual([]);
 });
 
+test("admin: the profile's accent follows the user in from the app", async ({
+	page,
+}) => {
+	await page.goto("/settings/appearance");
+	const root = page.locator("html");
+	await expect(root).toHaveAttribute("data-accent", /.+/);
+	const accent = (await root.getAttribute("data-accent")) ?? "";
+
+	await page.getByRole("button", { name: "Profile menu" }).click();
+	await page.getByRole("menuitem", { name: "Server admin" }).click();
+	await expect(page).toHaveURL(/\/admin$/);
+	await expect(root).toHaveAttribute("data-accent", accent);
+
+	// A browser with no cached theme gets it from the page's own load.
+	await page.evaluate(() => localStorage.removeItem("nuvio:theme"));
+	await page.reload();
+	await expect(root).toHaveAttribute("data-accent", accent);
+});
+
 test("admin: a tab is deep-linkable", async ({ page }) => {
 	const errors = collectRuntimeErrors(page);
 	await page.goto("/admin?tab=notifications");

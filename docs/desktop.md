@@ -112,15 +112,18 @@ server first.
 ```bash
 bun run dev:desktop       # build and open a dev build
 bun run build:desktop     # a stable release (app, DMG / installer) for this machine
-mise run install          # macOS: build a stable release and put it in /Applications
+mise run install          # macOS, Linux: build a stable release and install it
 ```
 
-`mise run install` quits the app if it's running, replaces the copy in
-`/Applications`, and strips the quarantine flag from it, so Gatekeeper opens the
-unsigned build without asking. It installs the app uncompressed: the post-build
-hook stops the build before Hutch packs it into the self-extracting wrapper a
-release ships, which the first launch would only unpack again. The build then
-reads as failed (`HookFailed`) on purpose.
+`mise run install` quits the app if it's running and replaces the installed
+copy. On macOS that is the one in `/Applications`, with the quarantine flag
+stripped, so Gatekeeper opens the unsigned build without asking. On Linux it is
+the one the release's installer puts in `~/.local/share` (`$XDG_DATA_HOME`),
+with its entry in the applications menu; the library and sessions kept next to
+it stay. It installs the app uncompressed: the post-build hook stops the build
+before Hutch packs it into the self-extracting wrapper a release ships, which
+the first launch would only unpack again. The build then reads as failed
+(`HookFailed`) on purpose.
 
 A build targets the machine it runs on, so the **Desktop** workflow builds each
 target on its own runner (macOS Apple Silicon and Intel, Linux x64 and ARM64,

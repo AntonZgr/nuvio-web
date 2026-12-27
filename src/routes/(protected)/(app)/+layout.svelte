@@ -189,16 +189,6 @@
 	const accent = $derived(active.accent);
 	const amoled = $derived(active.darkStyle === "amoled");
 
-	$effect(() => {
-		const root = document.documentElement;
-		root.dataset.accent = accent;
-		root.dataset.amoled = String(amoled);
-		return () => {
-			delete root.dataset.accent;
-			delete root.dataset.amoled;
-		};
-	});
-
 	// `/` opens search from anywhere but a text field or the player.
 	function searchShortcut(event: KeyboardEvent) {
 		if (
