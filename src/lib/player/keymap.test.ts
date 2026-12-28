@@ -14,6 +14,7 @@ function actions() {
 		toggleMute: vi.fn(),
 		cycleCaption: vi.fn(),
 		nudgeSubtitles: vi.fn(),
+		toggleZoom: vi.fn(),
 		toggleInfo: vi.fn(),
 		next: vi.fn(),
 		episodes: vi.fn(),
@@ -79,6 +80,7 @@ describe("handlePlayerKey", () => {
 			["f", a.toggleFullscreen],
 			["m", a.toggleMute],
 			["c", a.cycleCaption],
+			["z", a.toggleZoom],
 			["i", a.toggleInfo],
 			["n", a.next],
 			["e", a.episodes],
@@ -99,7 +101,7 @@ describe("handlePlayerKey", () => {
 
 	it("ignores unknown keys", () => {
 		const a = actions();
-		expect(handlePlayerKey(key("z"), a)).toBe(false);
+		expect(handlePlayerKey(key("x"), a)).toBe(false);
 		expect(a.togglePlay).not.toHaveBeenCalled();
 	});
 

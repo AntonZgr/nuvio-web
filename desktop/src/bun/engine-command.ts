@@ -33,6 +33,7 @@ export type EngineCommand =
 	| { op: "volume"; value: number }
 	| { op: "mute"; value: boolean }
 	| { op: "speed"; value: number }
+	| { op: "zoom"; value: boolean }
 	| { op: "audio"; id: number }
 	| { op: "subtitle"; id: number | null }
 	| { op: "subtitle-add"; url: string; lang: string }
@@ -118,6 +119,7 @@ export function parseEngineCommand(value: unknown): EngineCommand | null {
 	switch (command.op) {
 		case "pause":
 		case "mute":
+		case "zoom":
 			return typeof command.value === "boolean"
 				? { op: command.op, value: command.value }
 				: null;

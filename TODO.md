@@ -75,6 +75,13 @@
       in `pmset -g assertions` mid-playback. Still missing: the info overlay,
       the saved per-title audio track and boost, ASS styling overrides, and any
       Windows / Linux equivalent. OpenGL is deprecated on macOS.
+- [ ] **Automatic zoom: check it on real sources and in WebKit.** Tested in
+      Chromium only, on a synthetic letterboxed clip. Check that a real debrid
+      file is measured through its CORS copy (and what that second download
+      costs), that Safari and iOS decode the hidden copy at all, and that the
+      subtitles drawn over a zoomed picture replace the browser's own there. The
+      in-window mpv has the button only (`panscan`, never run in the app): baked
+      borders aren't detected there, so zoom does nothing visible on them.
 - [ ] **Desktop mpv fallback: play a real unplayable source.** Bundling (macOS
       arm64) and discovery were run; the hand-off itself wasn't: open a source
       the web view refuses and check mpv opens at the saved position, progress

@@ -8,7 +8,7 @@ interface BoostGraph {
 }
 
 /** Resolves on the element's next `event`, or false after `ms`. */
-function nextEvent(el: HTMLMediaElement, event: string, ms = 15_000) {
+export function nextEvent(el: HTMLMediaElement, event: string, ms = 15_000) {
 	return new Promise<boolean>((resolve) => {
 		const timer = setTimeout(() => resolve(false), ms);
 		el.addEventListener(

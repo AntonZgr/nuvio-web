@@ -15,6 +15,8 @@
 	import Volume1Icon from "@lucide/svelte/icons/volume-1";
 	import Volume2Icon from "@lucide/svelte/icons/volume-2";
 	import VolumeXIcon from "@lucide/svelte/icons/volume-x";
+	import ZoomInIcon from "@lucide/svelte/icons/zoom-in";
+	import ZoomOutIcon from "@lucide/svelte/icons/zoom-out";
 	import type { Snippet } from "svelte";
 	import { Button } from "#lib/components/ui/button/index.js";
 	import { getLocale, m } from "#lib/i18n/index.js";
@@ -43,6 +45,8 @@
 		boost,
 		boostPending,
 		onBoostSelect,
+		zoomed,
+		onZoom,
 		pip = true,
 	}: {
 		transport: PlayerTransportState;
@@ -68,6 +72,8 @@
 		boost: number;
 		boostPending: boolean;
 		onBoostSelect: (level: number) => void;
+		zoomed: boolean;
+		onZoom: () => void;
 		/** Offer picture-in-picture : not over mpv, which draws outside the page. */
 		pip?: boolean;
 	} = $props();
@@ -226,6 +232,22 @@
     >
       <GaugeIcon />
     </OptionMenu>
+
+    <Hint label={m.player_zoom_hint()}>
+      {#snippet child({ props })}
+        <Button
+          {...props}
+          variant="ghost"
+          size="icon"
+          aria-label={m.player_zoom()}
+          aria-pressed={zoomed}
+          onclick={onZoom}
+          class={cn("hidden rounded-full hover:bg-white/15 hover:text-white dark:hover:bg-white/15 [&_svg]:size-5 sm:inline-flex", zoomed && "text-primary")}
+        >
+          {#if zoomed}<ZoomOutIcon />{:else}<ZoomInIcon />{/if}
+        </Button>
+      {/snippet}
+    </Hint>
 
     {#if castAvailable}
       <Hint label={casting ? m.player_stop_casting() : m.player_cast_hint()}>

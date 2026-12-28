@@ -11,6 +11,7 @@ export interface PlayerKeyActions {
 	toggleMute: () => void;
 	cycleCaption: () => void;
 	nudgeSubtitles: (delta: number) => void;
+	toggleZoom: () => void;
 	toggleInfo: () => void;
 	next: () => void;
 	episodes: () => void;
@@ -88,6 +89,9 @@ export function handlePlayerKey(
 			return true;
 		case "h":
 			actions.nudgeSubtitles(0.1);
+			return true;
+		case "z":
+			actions.toggleZoom();
 			return true;
 		case "i":
 			actions.toggleInfo();

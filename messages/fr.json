@@ -870,6 +870,8 @@
 	"player_volume": "Volume",
 	"player_volume_hint": "Volume (Haut / Bas)",
 	"player_watch_again": "Regarder à nouveau",
+	"player_zoom": "Zoomer pour remplir l'écran",
+	"player_zoom_hint": "Zoomer pour remplir l'écran (Z)",
 	"profiles_add": "Ajouter un profil",
 	"profiles_avatar": "Avatar",
 	"profiles_colour": "Couleur",

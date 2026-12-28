@@ -185,6 +185,9 @@ test("desktop: the in-window engine gets the player's volume, audio and subtitle
 	await engine.getByRole("slider", { name: "Volume" }).fill("0.4");
 	await expect.poll(commands).toContainEqual({ op: "volume", value: 0.4 });
 
+	await engine.getByRole("button", { name: "Zoom to fill" }).click();
+	await expect.poll(commands).toContainEqual({ op: "zoom", value: true });
+
 	await engine.getByRole("button", { name: "Audio" }).click();
 	await page.getByRole("menuitemradio", { name: "French" }).click();
 	await expect.poll(commands).toContainEqual({ op: "audio", id: 2 });

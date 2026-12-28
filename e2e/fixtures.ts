@@ -36,6 +36,7 @@ export async function serveFixtures(context: BrowserContext): Promise<void> {
 			const headers: Record<string, string> = {
 				"content-type": TYPES[extension] ?? "application/octet-stream",
 				"accept-ranges": "bytes",
+				"access-control-allow-origin": "*",
 			};
 
 			const [, first = "", last = ""] =

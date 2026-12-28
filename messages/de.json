@@ -870,6 +870,8 @@
 	"player_volume": "Lautstärke",
 	"player_volume_hint": "Lautstärke (Hoch / Runter)",
 	"player_watch_again": "Erneut ansehen",
+	"player_zoom": "Bildschirmfüllend zoomen",
+	"player_zoom_hint": "Bildschirmfüllend zoomen (Z)",
 	"profiles_add": "Profil hinzufügen",
 	"profiles_avatar": "Avatar",
 	"profiles_colour": "Farbe",

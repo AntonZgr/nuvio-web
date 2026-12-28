@@ -36,12 +36,18 @@ interface Touch {
 	controlsVisible: boolean;
 }
 
+/** The player's box: the video's own grows past it when zoomed. */
+function pictureRect(event: PointerEvent): DOMRect {
+	const video = event.currentTarget as Element;
+	return (video.parentElement ?? video).getBoundingClientRect();
+}
+
 /** A touch that just landed on the picture, in the picture's own coordinates. */
 function touchFrom(
 	event: PointerEvent,
 	transport: PlayerTransportState,
 ): Touch {
-	const rect = (event.currentTarget as Element).getBoundingClientRect();
+	const rect = pictureRect(event);
 	const x = event.clientX - rect.left;
 	return {
 		id: event.pointerId,
@@ -224,7 +230,7 @@ export function createTouchGestures(deps: {
 		if (touch?.id !== event.pointerId) {
 			return;
 		}
-		const rect = (event.currentTarget as Element).getBoundingClientRect();
+		const rect = pictureRect(event);
 		const dx = event.clientX - rect.left - touch.x;
 		const dy = event.clientY - rect.top - touch.y;
 		if (touch.mode === "pending" && swipes.begin(touch, dx, dy)) {

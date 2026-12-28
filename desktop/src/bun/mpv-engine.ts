@@ -200,6 +200,9 @@ export class MpvEngine {
 			case "mute":
 				set("mute", command.value ? "yes" : "no");
 				break;
+			case "zoom":
+				set("panscan", command.value ? "1" : "0");
+				break;
 			case "speed":
 				set("speed", String(Math.min(4, Math.max(0.25, command.value))));
 				break;

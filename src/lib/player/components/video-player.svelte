@@ -25,6 +25,7 @@
 	import { createSubtitleController } from "#lib/player/state/subtitle-controller.svelte.js";
 	import { createTouchGestures } from "#lib/player/state/touch-gestures.svelte.js";
 	import { createVolumeBoost } from "#lib/player/state/volume-boost.svelte.js";
+	import { createZoom } from "#lib/player/state/zoom.svelte.js";
 	import { delayLabel } from "#lib/player/subtitles.js";
 	import type { VideoPlayerProps } from "#lib/player/types.js";
 	import { theme } from "#lib/settings/theme.svelte.js";
@@ -35,6 +36,7 @@
 	import ShortcutsDialog from "./shortcuts-dialog.svelte";
 	import SubtitlePanel from "./subtitle-panel.svelte";
 	import TransportControls from "./transport-controls.svelte";
+	import ZoomedCues from "./zoomed-cues.svelte";
 
 	let {
 		src,
@@ -93,6 +95,14 @@
 	let video = $state<HTMLVideoElement | null>(null);
 	$effect(() => {
 		onVideo?.(video);
+	});
+
+	let boxWidth = $state(0);
+	let boxHeight = $state(0);
+	const zoom = createZoom({
+		src: () => src,
+		video: () => video,
+		box: () => ({ width: boxWidth, height: boxHeight }),
 	});
 
 	let fatalError = $state<string | null>(null);
@@ -503,6 +513,7 @@
 					{ id: "subtitle-delay" },
 				);
 			},
+			toggleZoom: zoom.toggle,
 			toggleInfo: () => {
 				if (info) {
 					panels.toggleInfo();
@@ -528,6 +539,8 @@
 
 <div
   bind:this={container}
+  bind:clientWidth={boxWidth}
+  bind:clientHeight={boxHeight}
   role="region"
   aria-label={m.player_region()}
   data-accent={theme.current.accent}
@@ -563,9 +576,11 @@
       bind:buffered={transport.buffered}
       autoplay
       class={cn(
-        "size-full object-contain",
+        "size-full object-contain transition-transform duration-300",
+        zoom.scale !== 1 && "zoomed",
         gestures.enabled && "touch-none [-webkit-touch-callout:none]",
       )}
+      style:transform={zoom.scale === 1 ? undefined : `scale(${zoom.scale})`}
       style:filter={gestures.brightness === 1
         ? undefined
         : `brightness(${gestures.brightness})`}
@@ -598,6 +613,10 @@
       {/each}
     </video>
   {/key}
+
+  {#if video && zoom.scale !== 1}
+    <ZoomedCues {video} />
+  {/if}
 
   <GestureFeedback feedback={gestures.feedback} />
 
@@ -694,6 +713,8 @@
     boost={boost.level}
     boostPending={boost.pending}
     onBoostSelect={selectBoost}
+    zoomed={zoom.active}
+    onZoom={zoom.toggle}
     onMenuOpenChange={panels.setMenuOpen}
   />
   {/if}
@@ -722,5 +743,12 @@
     background-color: var(--cue-bg);
     text-shadow: var(--cue-shadow);
     line-height: 1.3;
+  }
+
+  /* `ZoomedCues` draws them instead. */
+  :global(.nuvio-player video.zoomed::cue) {
+    color: transparent;
+    background-color: transparent;
+    text-shadow: none;
   }
 </style>

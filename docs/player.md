@@ -164,6 +164,31 @@ same position, and if not you get a notice and playback carries on untouched.
 The boost stays on for the title you're watching, across sources and reloads,
 and resets when you move to another one.
 
+## Zoom to fill
+
+The magnifier button (or `Z`) scales the picture until it fills the player, and
+crops what overflows. Subtitles stay at the bottom of the screen instead of
+being cropped with it. When the screen is wider than the video (an ultrawide)
+and the picture has black bars above and below, zoom stops as soon as those bars
+are out of view, so black can remain at the sides. On an upright phone the
+button is hidden: filling that screen would cut most of the picture.
+
+A video with black borders baked into the picture is zoomed on its own. The
+player samples a small frame every two seconds and looks for lines that stay
+black on both sides, which takes about ten seconds of playback. A dark scene or
+a logo on black says nothing either way. Once a frame reaches the edges (a film
+that opens up to IMAX, say), the automatic zoom lets go. It also stays off when
+filling the screen would cut more than about a third of the picture. Turning
+zoom on or off yourself settles it until you leave the player.
+
+A direct file from another host can't be read while it plays. The player opens a
+second, hidden copy with CORS and samples six points of it instead, so it
+downloads a little more of the file. A host that doesn't send CORS headers gets
+no automatic zoom, only the button.
+
+In the desktop app's in-window mpv, the button crops the picture to the window
+but doesn't see borders that are part of the video.
+
 ## Chapters
 
 The scrub bar marks chapter boundaries, and hovering it names the chapter under
@@ -229,6 +254,7 @@ form:
 | `M`                     | Mute                      |
 | `<` / `>`               | Slower / faster           |
 | `F`                     | Fullscreen                |
+| `Z`                     | Zoom to fill              |
 | `P`                     | Picture in picture        |
 | `C`                     | Cycle subtitle track      |
 | `G` / `H`               | Subtitles earlier / later |

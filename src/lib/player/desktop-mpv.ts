@@ -61,6 +61,8 @@ export type EngineCommand =
 	| { op: "volume"; value: number }
 	| { op: "mute"; value: boolean }
 	| { op: "speed"; value: number }
+	/** Fill the window, cropping what overflows. */
+	| { op: "zoom"; value: boolean }
 	| { op: "audio"; id: number }
 	/** A track of the file's, or `null` for none. */
 	| { op: "subtitle"; id: number | null }

@@ -106,6 +106,7 @@
 	});
 	let tracks = $state<EngineTrack[]>([]);
 	let boost = $state(1);
+	let zoomed = $state(false);
 	let subtitleOffset = $state(0);
 	let openMenu = $state<PlayerMenu | null>(null);
 	let subtitlesOpen = $state(false);
@@ -165,6 +166,11 @@
 		return Promise.resolve();
 	}
 
+	function toggleZoom() {
+		zoomed = !zoomed;
+		showControls();
+	}
+
 	function setVolume(volume: number) {
 		transport.volume = Math.min(1, Math.max(0, volume));
 		transport.muted = false;
@@ -205,6 +211,9 @@
 	});
 	$effect(() => {
 		command({ op: "speed", value: transport.rate });
+	});
+	$effect(() => {
+		command({ op: "zoom", value: zoomed });
 	});
 	$effect(() => {
 		command({ op: "subtitle-delay", value: subtitleOffset });
@@ -261,6 +270,7 @@
 				transport.muted = !transport.muted;
 			},
 			f: () => void toggleFullscreen(),
+			z: toggleZoom,
 		};
 		const action = actions[event.key];
 		if (action) {
@@ -449,6 +459,8 @@
           onBoostSelect={(level) => {
             boost = level;
           }}
+          {zoomed}
+          onZoom={toggleZoom}
           pip={false}
         />
       </div>

@@ -40,6 +40,8 @@
 		boost,
 		boostPending,
 		onBoostSelect,
+		zoomed,
+		onZoom,
 	}: {
 		transport: PlayerTransportState;
 		player: ReturnType<typeof createPlayerTransportActions>;
@@ -74,6 +76,8 @@
 		boost: number;
 		boostPending: boolean;
 		onBoostSelect: (level: number) => void;
+		zoomed: boolean;
+		onZoom: () => void;
 	} = $props();
 </script>
 
@@ -168,6 +172,8 @@
       {boost}
       {boostPending}
       {onBoostSelect}
+      {zoomed}
+      {onZoom}
     />
   </div>
   </div>

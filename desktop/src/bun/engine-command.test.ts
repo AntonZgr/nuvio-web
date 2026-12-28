@@ -73,6 +73,14 @@ describe("parseEngineCommand", () => {
 		expect(parseEngineCommand({ op: "subtitle", id: 1.5 })).toBeNull();
 	});
 
+	it("zooms on a boolean only", () => {
+		expect(parseEngineCommand({ op: "zoom", value: true })).toEqual({
+			op: "zoom",
+			value: true,
+		});
+		expect(parseEngineCommand({ op: "zoom", value: 1 })).toBeNull();
+	});
+
 	it("adds only an http(s) subtitle with a plain language tag", () => {
 		expect(
 			parseEngineCommand({
