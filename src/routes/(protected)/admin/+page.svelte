@@ -86,7 +86,7 @@
       <Tabs.List class="w-max">
         {#each ADMIN_TABS as value (value)}
           {@const Icon = icons[value]}
-          <Tabs.Trigger {value} class="gap-2 px-3">
+          <Tabs.Trigger {value} class="gap-2 px-3 data-[state=active]:text-accent-label!">
             <Icon class="size-4" aria-hidden="true" />
             {labels[value]()}
             {#if value === "notifications" && unread > 0}

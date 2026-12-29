@@ -6,11 +6,7 @@ import type { LoadFailure } from "./registry.ts";
 export type ContentType = "movie" | "series" | (string & {});
 export type PosterShape = "poster" | "landscape" | "square";
 export type AddonResourceName =
-	| "catalog"
-	| "meta"
-	| "stream"
-	| "subtitles"
-	| "addon_catalog";
+	"catalog" | "meta" | "stream" | "subtitles" | "addon_catalog";
 
 export interface AddonResourceObject {
 	name: AddonResourceName;

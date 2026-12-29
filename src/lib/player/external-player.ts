@@ -161,9 +161,7 @@ export function magnetLink(
  *   not promise one.
  */
 export type ExternalHandoff =
-	| { kind: "link"; href: string }
-	| { kind: "copy"; url: string }
-	| null;
+	{ kind: "link"; href: string } | { kind: "copy"; url: string } | null;
 
 export function externalPlayerHandoff(
 	stream: {

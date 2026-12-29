@@ -43,11 +43,7 @@ const COMMUNITY_DIRECTORY: InstalledAddon = {
  * requests, so the settings page words it in the viewer's language.
  */
 export type LoadFailure =
-	| "timeout"
-	| "invalid"
-	| "blocked"
-	| "unreachable"
-	| number;
+	"timeout" | "invalid" | "blocked" | "unreachable" | number;
 
 export interface AddonLoadError {
 	url: string;

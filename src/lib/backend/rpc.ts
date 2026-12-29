@@ -21,8 +21,7 @@ export interface Caller {
 }
 
 export type RpcOutcome =
-	| { ok: true; result: unknown }
-	| { ok: false; issues: v.BaseIssue<unknown>[] };
+	{ ok: true; result: unknown } | { ok: false; issues: v.BaseIssue<unknown>[] };
 
 export interface Rpc {
 	authenticated: boolean;

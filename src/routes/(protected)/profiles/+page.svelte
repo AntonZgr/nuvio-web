@@ -379,8 +379,8 @@
 		{#if editing}
 			<Tabs.Root bind:value={editTab} class="gap-4">
 				<Tabs.List class="grid w-full grid-cols-2">
-					<Tabs.Trigger value="details">{m.profiles_edit_tab_details()}</Tabs.Trigger>
-					<Tabs.Trigger value="pin">{m.profiles_edit_tab_pin()}</Tabs.Trigger>
+					<Tabs.Trigger value="details" class="data-[state=active]:text-accent-label!">{m.profiles_edit_tab_details()}</Tabs.Trigger>
+					<Tabs.Trigger value="pin" class="data-[state=active]:text-accent-label!">{m.profiles_edit_tab_pin()}</Tabs.Trigger>
 				</Tabs.List>
 
 				<Tabs.Content value="details" class="mt-0">

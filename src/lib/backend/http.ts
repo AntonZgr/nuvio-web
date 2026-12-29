@@ -5,8 +5,7 @@ import { readTextCapped } from "#lib/server/safe-fetch.js";
 const MAX_BODY_BYTES = 1024 * 1024;
 
 export type Body =
-	| { ok: true; value: unknown }
-	| { ok: false; response: Response };
+	{ ok: true; value: unknown } | { ok: false; response: Response };
 
 export function json(
 	status: number,

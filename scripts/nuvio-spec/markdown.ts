@@ -37,11 +37,7 @@ export interface ParagraphBlock {
 }
 
 export type Block =
-	| HeadingBlock
-	| FenceBlock
-	| LabelBlock
-	| TableBlock
-	| ParagraphBlock;
+	HeadingBlock | FenceBlock | LabelBlock | TableBlock | ParagraphBlock;
 
 const HEADING = /^(#{1,6})\s+(.*)$/;
 const LABEL = /^\*\*(.+):\*\*\s*(.*)$/;

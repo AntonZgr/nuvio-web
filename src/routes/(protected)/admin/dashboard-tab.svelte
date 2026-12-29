@@ -101,7 +101,7 @@
             class="absolute inset-y-1 left-0 rounded-md bg-primary/12"
             style:width={`${(title.accounts / peak) * 100}%`}
           ></span>
-          <span class="relative w-5 text-right font-semibold text-primary tabular-nums">{index + 1}</span>
+          <span class="relative w-5 text-right font-semibold text-accent-label tabular-nums">{index + 1}</span>
           <a
             href={resolve(`detail/${encodeURIComponent(title.contentType)}/${encodeURIComponent(title.contentId)}`)}
             class="relative min-w-0 flex-1 truncate hover:underline"

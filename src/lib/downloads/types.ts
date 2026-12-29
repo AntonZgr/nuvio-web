@@ -5,11 +5,7 @@
  */
 
 export type DownloadStatus =
-	| "queued"
-	| "downloading"
-	| "paused"
-	| "done"
-	| "error";
+	"queued" | "downloading" | "paused" | "done" | "error";
 
 /**
  * Why a download failed. A code, not text: the worker has no locale, so the
