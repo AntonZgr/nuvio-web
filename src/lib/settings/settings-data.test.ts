@@ -65,7 +65,7 @@ describe("pullShellSettings", () => {
 
 	it("parses the web ui block and the mobile app's audio languages", async () => {
 		const { nuvio } = nuvioByPlatform({
-			web: { ui: { accent: "green", watchRegion: "ZZ" } },
+			web: { ui: { accent: "green", preferredQuality: "ZZ" } },
 			mobile: {
 				features: {
 					player_settings: {
@@ -77,7 +77,7 @@ describe("pullShellSettings", () => {
 		});
 		const { ui, appAudio } = await pullShellSettings(nuvio, cache, owner(), 1);
 		expect(ui.accent).toBe("green");
-		expect(ui.watchRegion).toBe("auto");
+		expect(ui.preferredQuality).toBe(DEFAULT_UI_SETTINGS.preferredQuality);
 		expect(ui.mode).toBe(DEFAULT_UI_SETTINGS.mode);
 		expect(appAudio).toEqual({ preferred: "fr", secondary: null });
 	});

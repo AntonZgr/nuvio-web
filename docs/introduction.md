@@ -26,9 +26,8 @@ live.
 **Browse.** A home screen with a rotating hero, continue watching, your library
 and one row per catalog your addons expose. A full catalog browser under
 Discover, search that fans out across every addon serving a search catalog, and
-detail pages with synopsis, cast, IMDb rating, trailer, a season and episode
-carousel, and a "where to watch" row listing official streaming, rent and buy
-options for your region.
+detail pages with synopsis, cast, IMDb rating, trailer, and a season and episode
+carousel.
 
 **Watch.** A source picker that parses quality, codec, size and release details
 out of each addon's stream label, with an auto-pick that honours your preferred

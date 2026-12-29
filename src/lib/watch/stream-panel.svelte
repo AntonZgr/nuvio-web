@@ -23,7 +23,6 @@
 	import { fade, fly } from "svelte/transition";
 	import ChoiceList from "#lib/components/layout/choice-list.svelte";
 	import FilterDrawer from "#lib/components/layout/filter-drawer.svelte";
-	import { Separator } from "#lib/components/ui/separator/index.js";
 	import { Switch } from "#lib/components/ui/switch/index.js";
 	import { reduced } from "#lib/core/motion.js";
 	import DownloadButton from "#lib/downloads/download-button.svelte";
@@ -52,9 +51,6 @@
 	} from "./stream-format.ts";
 	import StreamRow from "./stream-row.svelte";
 	import { playbackMeta, resolveStreams } from "./watch.remote.ts";
-	import { watchProviders } from "./watch-providers.remote.ts";
-	import { EMPTY_PROVIDERS } from "./watch-providers.ts";
-	import WatchProvidersList from "./watch-providers-list.svelte";
 
 	let {
 		type,
@@ -75,25 +71,6 @@
 	const contextQuery = $derived(playbackMeta({ type, id: videoId }));
 	const heading = $derived(contextQuery.current?.heading ?? m.common_sources());
 	const subheading = $derived(contextQuery.current?.subheading ?? null);
-
-	// Official "where to watch" : shown prominently when no addon returns a
-	// stream, and as a footer otherwise.
-	const providersQuery = $derived.by(() => {
-		const ctx = contextQuery.current;
-		if (!ctx) {
-			return;
-		}
-		return watchProviders({
-			title: ctx.heading,
-			year: Number((ctx.info?.releaseInfo ?? "").slice(0, 4)) || null,
-			imdbId: /^tt\d+$/.test(ctx.contentId) ? ctx.contentId : null,
-			region: theme.current.watchRegion,
-		});
-	});
-	const providers = $derived(providersQuery?.current ?? EMPTY_PROVIDERS);
-	const hasOfficial = $derived(
-		providers.stream.length + providers.rent.length + providers.buy.length > 0,
-	);
 
 	const streamsQuery = $derived(resolveStreams({ type, id: videoId }));
 	const result = $derived(streamsQuery.current);
@@ -492,9 +469,6 @@
       </div>
     {:else if rows.length === 0}
       <div class="flex flex-col gap-5">
-        {#if hasOfficial}
-          <WatchProvidersList {providers} heading={m.watch_officially()} />
-        {/if}
         <div class="flex flex-col items-center gap-2 py-8 text-center">
           <p class="text-sm font-medium">{m.watch_no_addon_streams()}</p>
           <p class="max-w-60 text-xs text-muted-foreground">
@@ -565,13 +539,6 @@
             names: result.errors.map((entry) => entry.addonName).join(", "),
           })}
         </p>
-      {/if}
-
-      {#if hasOfficial}
-        <div class="mt-5 pt-4">
-          <Separator class="mb-4 bg-border/60" />
-          <WatchProvidersList {providers} />
-        </div>
       {/if}
     {/if}
   </div>

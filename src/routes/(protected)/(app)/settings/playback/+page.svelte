@@ -16,7 +16,6 @@
 		SUBTITLE_COLORS,
 		type UiSettings,
 		UP_NEXT_SECONDS,
-		WATCH_REGIONS,
 	} from "#lib/settings/ui-settings.js";
 	import { cn } from "#lib/utils.js";
 	import { page } from "$app/state";
@@ -40,7 +39,6 @@
 	// the matching ISO 639-1 code). Capitalised: fr / es name them lowercase.
 	const locale = getLocale();
 	const languageNames = new Intl.DisplayNames([locale], { type: "language" });
-	const regionNames = new Intl.DisplayNames([locale], { type: "region" });
 	const capitalise = (text: string) =>
 		text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 	const languages: Array<{ value: string; label: string }> = (
@@ -116,8 +114,6 @@
 		})[player];
 	const qualityLabel = (q: string) =>
 		q === "auto" ? m.settings_quality_auto() : q;
-	const regionLabel = (code: string) =>
-		code === "auto" ? m.settings_region_auto() : (regionNames.of(code) ?? code);
 	const languageLabel = (code: string) =>
 		subtitleLanguages.find((l) => l.value === code)?.label ??
 		m.settings_subtitles_off();
@@ -237,23 +233,6 @@
       </Select.Root>
       </SettingsRow>
     {/if}
-    <SettingsRow
-      label={m.settings_region()}
-      labelId="watch-region-label"
-      hint={m.settings_region_hint()}
-    >
-      <Select.Root type="single" value={theme.current.watchRegion} onValueChange={(v) => update({ watchRegion: v as UiSettings["watchRegion"] })}>
-        <Select.Trigger aria-labelledby="watch-region-label" class="w-full">
-          {regionLabel(theme.current.watchRegion)}
-        </Select.Trigger>
-        <Select.Content>
-          {#each WATCH_REGIONS as code (code)}
-            {@const label = regionLabel(code)}
-            <Select.Item value={code} {label}>{label}</Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-    </SettingsRow>
   </SettingsGroup>
 
   <SettingsGroup title={m.settings_group_audio_subtitles()}>

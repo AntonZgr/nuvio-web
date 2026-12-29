@@ -55,29 +55,6 @@ export type ExternalPlayer = (typeof EXTERNAL_PLAYERS)[number];
 export const SYNC_SOURCES = ["nuvio", "trakt", "simkl"] as const;
 export type SyncSource = (typeof SYNC_SOURCES)[number];
 
-/**
- * Regions the "where to watch" (JustWatch) lookup supports in the settings UI.
- * The UI names them with `Intl.DisplayNames` in the viewer's locale.
- */
-export const WATCH_REGIONS = [
-	"auto",
-	"US",
-	"GB",
-	"CA",
-	"AU",
-	"IE",
-	"FR",
-	"DE",
-	"ES",
-	"IT",
-	"NL",
-	"BR",
-	"MX",
-	"IN",
-	"JP",
-] as const;
-export type WatchRegion = (typeof WATCH_REGIONS)[number];
-
 export const UP_NEXT_SECONDS = [5, 10, 15, 30] as const;
 
 export const uiSettingsSchema = v.object({
@@ -107,8 +84,6 @@ export const uiSettingsSchema = v.object({
 	audioLanguage: v.fallback(v.string(), ""),
 	/** ISO-ish language code auto-selected when a stream has matching subs; "" = off. */
 	subtitleLanguage: v.fallback(v.string(), ""),
-	/** Country for the "where to watch" lookup; "auto" = derive from the browser. */
-	watchRegion: v.fallback(v.picklist(WATCH_REGIONS), "auto"),
 	/** Backend the library is read from / written to. */
 	librarySource: v.fallback(v.picklist(SYNC_SOURCES), "nuvio"),
 	/** Backend watch progress + history are read from / written to. */
@@ -148,7 +123,6 @@ export const DEFAULT_UI_SETTINGS: UiSettings = {
 	subtitleOutline: false,
 	audioLanguage: "",
 	subtitleLanguage: "",
-	watchRegion: "auto",
 	librarySource: "nuvio",
 	progressSource: "nuvio",
 	reuseLastLink: false,

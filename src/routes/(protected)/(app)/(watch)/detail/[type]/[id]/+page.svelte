@@ -6,7 +6,6 @@
 		EyeDashedIcon,
 	} from "@lucide/svelte";
 	import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-	import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 	import EyeIcon from "@lucide/svelte/icons/eye";
 	import EyeOffIcon from "@lucide/svelte/icons/eye-off";
 	import FilmIcon from "@lucide/svelte/icons/film";
@@ -56,9 +55,6 @@
 		pickPreferredStream,
 	} from "#lib/watch/stream-format.js";
 	import { resolveStreams } from "#lib/watch/watch.remote.js";
-	import { EMPTY_PROVIDERS } from "#lib/watch/watch-providers.js";
-	import { watchProviders } from "#lib/watch/watch-providers.remote.js";
-	import WatchProvidersList from "#lib/watch/watch-providers-list.svelte";
 	import { goto } from "$app/navigation";
 	import { resolve } from "$app/paths";
 	import { page } from "$app/state";
@@ -259,27 +255,6 @@
 
 	const runtimeMs = $derived(parseRuntimeMs(meta?.runtime));
 
-	// Official "where to watch" (JustWatch). Drives the hero network badge, the
-	// "Available on" section, and : when no addon returns a stream : the primary
-	// CTA.
-	const releaseYear = $derived(
-		Number((meta?.releaseInfo ?? "").slice(0, 4)) || null,
-	);
-
-	const imdbId = $derived(/^tt\d+$/.test(id) ? id : null);
-
-	const providersQuery = $derived(
-		meta && !isCollection
-			? watchProviders({
-					title: meta.name,
-					year: releaseYear,
-					imdbId,
-					region: theme.current.watchRegion,
-				})
-			: undefined,
-	);
-	const providers = $derived(providersQuery?.current ?? EMPTY_PROVIDERS);
-
 	// Does any installed addon return a stream for the CTA target? `null` while
 	// the fan-out is still in flight (or not yet warmed).
 	const ctaStreamsResult = $derived(
@@ -290,11 +265,6 @@
 	const ctaStreamCount = $derived(
 		ctaStreamsResult?.current?.streams.length ?? null,
 	);
-	// Fall back to the official source only once we know the addons came back empty.
-	const useOfficialCta = $derived(
-		ctaStreamCount === 0 && providers.stream.length > 0,
-	);
-	const officialCta = $derived(providers.stream[0] ?? null);
 	// While `ctaStreamCount` is still `null` the streams are still resolving :
 	// the primary CTA shows disabled with a spinner until they land.
 	const ctaPending = $derived(Boolean(ctaVideoId) && ctaStreamCount === null);
@@ -479,7 +449,6 @@
                 : details.releaseInfo}
             runtime={details.runtime}
             genres={details.genres ?? []}
-            network={providers.network}
             notice={nextToAirNotice}
             flag={contentType === "movie"
                 ? progress[id]?.completed
@@ -512,24 +481,6 @@
                             </Tooltip.Content>
                         </Tooltip.Root>
                     </Tooltip.Provider>
-                {:else if useOfficialCta && officialCta}
-                    <Button
-                        size="lg"
-                        class={heroPrimary}
-                        href={officialCta.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        <PlayIcon
-                            data-icon="inline-start"
-                            class="fill-current"
-                        />
-                        {m.watch_on_provider({ provider: officialCta.provider })}
-                        <ExternalLinkIcon
-                            data-icon="inline-end"
-                            class="size-3.5 opacity-70"
-                        />
-                    </Button>
                 {:else if primaryLabel}
                     <Button
                         size="lg"
@@ -677,10 +628,6 @@
                             : m.watch_detail_more()}
                     </button>
                 </div>
-            {/if}
-
-            {#if providers.stream.length > 0 || providers.rent.length > 0 || providers.buy.length > 0}
-                <WatchProvidersList {providers} />
             {/if}
 
             {#if contentType === "series" && seasons.length > 0}

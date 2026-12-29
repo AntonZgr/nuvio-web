@@ -18,9 +18,6 @@ extend-exclude = [
 ]
 
 [default.extend-words]
-# "Reacher" the show : a fixture across the watch-provider tests.
-reacher = "reacher"
-Reacher = "Reacher"
 # ISO 639-2 language codes, not words.
 fre = "fre"
 wel = "wel"

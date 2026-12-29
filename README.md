@@ -48,9 +48,8 @@ All deployed using [Homerun](https://github.com/zedensix/homerun)
   filtered by genre, paginated.
 - **Search** : fans out across every addon that serves a search catalog, and
   remembers your recent queries.
-- **Detail pages** : synopsis, cast, IMDb rating, trailer, season and episode
-  carousel, and a _where to watch_ row (JustWatch) listing the official
-  streaming, rent and buy options for your region.
+- **Detail pages** : synopsis, cast, IMDb rating, trailer, and a season and
+  episode carousel.
 
 ### Watch
 

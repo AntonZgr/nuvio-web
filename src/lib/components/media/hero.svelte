@@ -28,7 +28,6 @@
 		runtime = null,
 		genres = [],
 		flag = null,
-		network = null,
 		notice = null,
 		showPoster = false,
 		headingLevel = 1,
@@ -47,8 +46,6 @@
 		genres?: string[];
 		/** Small status pill shown before the meta line (e.g. "Watched"). */
 		flag?: string | null;
-		/** Official streaming home, e.g. "Prime Video" : shown as an accent chip. */
-		network?: string | null;
 		/** One line under the meta row, e.g. when the next episode airs. */
 		notice?: string | null;
 		showPoster?: boolean;
@@ -232,7 +229,7 @@
           </svelte:element>
         {/if}
 
-        {#if flag || network || rating || year || runtime || genres.length > 0}
+        {#if flag || rating || year || runtime || genres.length > 0}
           <div
             class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-foreground/70"
           >
@@ -241,13 +238,6 @@
                 class="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary"
               >
                 {flag}
-              </span>
-            {/if}
-            {#if network}
-              <span
-                class="flex items-center gap-1 rounded-full bg-foreground/10 px-2 py-0.5 text-xs font-semibold text-foreground/80"
-              >
-                {network}
               </span>
             {/if}
             {#if rating}

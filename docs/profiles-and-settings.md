@@ -71,8 +71,6 @@ platform, so it doesn't change what the mobile or TV app shows.
   its own, and this one never writes into the mobile app's.
 - **Preferred subtitle language**, auto-selected when a stream has a matching
   track. Empty means off.
-- **Watch region** for the "where to watch" lookup, or `auto` to derive it from
-  the browser.
 - **Reuse last link** and **link cache days** — see [The player](player).
 
 ### Sync

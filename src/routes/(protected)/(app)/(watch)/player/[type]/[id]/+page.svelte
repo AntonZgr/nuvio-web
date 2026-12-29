@@ -65,9 +65,6 @@
 		riskyVideoCodec,
 	} from "#lib/watch/stream-format.js";
 	import { rememberLastLink, resolveStreams } from "#lib/watch/watch.remote.js";
-	import { EMPTY_PROVIDERS } from "#lib/watch/watch-providers.js";
-	import { watchProviders } from "#lib/watch/watch-providers.remote.js";
-	import WatchProvidersList from "#lib/watch/watch-providers-list.svelte";
 	import { browser } from "$app/env";
 	import { goto, replaceState } from "$app/navigation";
 	import { resolve } from "$app/paths";
@@ -316,20 +313,6 @@
 			retried = true;
 		}
 	}
-
-	// Official "where to watch" : the fallback when no addon stream plays here.
-	const providersQuery = $derived(
-		contextReady
-			? watchProviders({
-					title: context.heading,
-					year: Number((context.info.releaseInfo ?? "").slice(0, 4)) || null,
-					imdbId: /^tt\d+$/.test(context.contentId) ? context.contentId : null,
-					region: theme.current.watchRegion,
-				})
-			: undefined,
-	);
-	const providers = $derived(providersQuery?.current ?? EMPTY_PROVIDERS);
-	const officialCta = $derived(providers.stream[0] ?? null);
 
 	// The chosen stream's label hints at a codec the browser can't decode for
 	// audio : used to make the player's no-sound detection more eager.
@@ -886,25 +869,13 @@
           {m.watch_codec_blocked_body({ codec: videoCodec ?? "" })}
         {:else if active}
           {m.watch_not_web_ready_body()}
-        {:else if officialCta}
-          {m.watch_official_available({ title: context.heading })}
         {:else}
           {m.watch_no_stream_plays_here()}
         {/if}
       </p>
       <div class="flex flex-wrap items-center justify-center gap-2">
-        {#if officialCta}
-          <Button
-            href={officialCta.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <PlayIcon data-icon="inline-start" class="fill-current" />
-            {m.watch_on_provider({ provider: officialCta.provider })}
-          </Button>
-        {/if}
         <Button
-          variant={officialCta || preferExternal ? "secondary" : "default"}
+          variant={preferExternal ? "secondary" : "default"}
           onclick={openSources}
         >
           {m.watch_choose_source()}
@@ -934,12 +905,6 @@
           </Button>
         {/if}
       </div>
-
-      {#if providers.stream.length > 1 || providers.rent.length > 0 || providers.buy.length > 0}
-        <div class="dark mt-2 w-full text-left">
-          <WatchProvidersList {providers} heading={null} />
-        </div>
-      {/if}
     </div>
   {/if}
 

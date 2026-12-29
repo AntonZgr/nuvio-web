@@ -64,11 +64,7 @@ A title's page carries:
 - for a series still airing, **when the next episode airs** ("Airs Sep 28 :
   S38E1 · Title"). From the addon's own listing when it dates an unaired
   episode; otherwise from [TVmaze](https://www.tvmaze.com), which is looked up
-  by IMDb id, so a series known only by a TMDB or Kitsu id gets no date,
-- a **where to watch** row: the official streaming, rent and buy options for
-  your region, from JustWatch. This is availability metadata, and the links send
-  you to the rights holder's own paid source. Set your region in **Settings →
-  Playback**, or leave it on `auto` to derive it from the browser.
+  by IMDb id, so a series known only by a TMDB or Kitsu id gets no date.
 
 Cast details (photo, short biography) come from Wikipedia's public REST summary
 API, fetched **from the browser** — Wikipedia sends

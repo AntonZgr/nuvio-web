@@ -15,14 +15,14 @@ flowchart TB
     nuvio[("Nuvio API")]
     addons["Stremio addons"]
     sqlite[("SQLite<br/>local file")]
-    meta["JustWatch, TVmaze,<br/>TheIntroDB, AniSkip"]
+    meta["TVmaze,<br/>TheIntroDB, AniSkip"]
 
     browser -- "pages, actions, live updates" --> server
     browser -- "video, artwork, trailers, cast bios" --> direct
     server -- "account, profiles, settings" --> nuvio
     server -- "catalogs, meta, streams" --> addons
     server -- "library, progress, history,<br/>sessions, sign-ins" --> sqlite
-    server -- "where to watch, airing dates,<br/>skip segments" --> meta
+    server -- "airing dates,<br/>skip segments" --> meta
 ```
 
 Two rules shape everything else:
@@ -146,14 +146,13 @@ copies library, progress and history back from Nuvio.
 
 ## Other services
 
-| Service                  | Called by | For                                            |
-| ------------------------ | --------- | ---------------------------------------------- |
-| JustWatch                | server    | "Where to watch" and the official Watch button |
-| TVmaze                   | server    | When the next episode airs                     |
-| TheIntroDB, AniSkip, ARM | server    | Skip intro / outro segments                    |
-| Wikipedia                | browser   | Cast photos and short biographies              |
-| YouTube (no-cookie)      | browser   | Trailers                                       |
-| Image hosts (TMDB, …)    | browser   | Posters and backdrops addons point at          |
+| Service                  | Called by | For                                   |
+| ------------------------ | --------- | ------------------------------------- |
+| TVmaze                   | server    | When the next episode airs            |
+| TheIntroDB, AniSkip, ARM | server    | Skip intro / outro segments           |
+| Wikipedia                | browser   | Cast photos and short biographies     |
+| YouTube (no-cookie)      | browser   | Trailers                              |
+| Image hosts (TMDB, …)    | browser   | Posters and backdrops addons point at |
 
 Wikipedia is called from the browser on purpose: it allows any origin, so no
 biography text passes through the server, and a shared request budget keeps a

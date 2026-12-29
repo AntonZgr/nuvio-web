@@ -212,33 +212,6 @@ test("fullscreen keeps overlays mounted outside the player clickable", async ({
 	expect(errors, "runtime errors").toEqual([]);
 });
 
-test("detail page shows official watch providers (JustWatch)", async ({
-	page,
-	context,
-}) => {
-	await signIn(context);
-	const errors = collectRuntimeErrors(page);
-
-	// Reacher : a Prime Video original, stable availability.
-	await page.goto("/detail/series/tt9288030");
-	await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
-
-	const available = page.getByText("Available on", { exact: false });
-	// JustWatch can rate-limit / miss : don't hard-fail the suite on a flaky
-	// upstream, but when it does resolve it must render a Prime link + badge.
-	if (await available.isVisible({ timeout: 20_000 }).catch(() => false)) {
-		const prime = page.getByRole("link", { name: /Prime Video/i }).first();
-		await expect(prime).toBeVisible();
-		await expect(prime).toHaveAttribute("target", "_blank");
-		await expect(
-			page.getByRole("link", { name: /More options on JustWatch/i }),
-		).toBeVisible();
-	}
-
-	await page.waitForTimeout(500);
-	expect(errors, "runtime errors").toEqual([]);
-});
-
 test("pausing behind an open drawer keeps the info overlay down", async ({
 	page,
 }) => {
