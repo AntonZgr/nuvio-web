@@ -68,9 +68,9 @@
 			href={resolve(
 				personRoutePath({ tmdbId: member.tmdbId, name: member.name, from }),
 			)}
-			class="group/cast flex w-40 shrink-0 flex-col gap-2 rounded-xl border border-border bg-card p-2.5 content-auto transition-colors hover:border-primary/40 hover:bg-card"
+			class="group/cast flex w-40 shrink-0 flex-col gap-2 rounded-xl border border-border bg-card p-2.5 transition-colors hover:border-primary/40 hover:bg-card"
 		>
-			<div class="relative aspect-square w-full overflow-hidden rounded-lg bg-muted">
+			<div class="relative aspect-2/3 w-full overflow-hidden rounded-lg bg-muted">
 				<span class="absolute inset-0 flex items-center justify-center bg-linear-to-br from-muted to-background text-lg font-semibold text-muted-foreground/50">
 					{initials(member.name)}
 				</span>
