@@ -1,7 +1,7 @@
 {
 	"name": "nuvio-web",
 	"private": true,
-	"version": "1.0.44",
+	"version": "1.0.45",
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
 	"packageManager": "bun@1.5.0",
@@ -84,10 +84,10 @@
 	"dependencies": {
 		"@mediabunny/ac3": "1.66.8",
 		"@mediabunny/dts": "1.66.8",
-		"@sentry/browser": "11.28.0",
+		"@sentry/browser": "11.29.0",
 		"hls.js": "1.7.5",
 		"mediabunny": "1.66.8",
-		"nodemailer": "10.6.8",
+		"nodemailer": "10.6.11",
 		"valibot": "1.6.0"
 	},
 	"imports": {

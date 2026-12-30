@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.45](https://github.com/zedensix/nuvio-web/compare/v1.0.44...v1.0.45) (2026-12-29)
+
+### Features
+
+* **player:** zoom to fill, automatic on videos with baked-in black bars ([5764310](https://github.com/zedensix/nuvio-web/commit/576431011e8e0ee6b957a1660969c8322ce7fea7))
+* **admin:** stream the dashboard for real, keep the accent colour and add watch and library stats ([51f5ba8](https://github.com/zedensix/nuvio-web/commit/51f5ba8620a2d957682dd317b8f1cfb97f214ab9))
+
+### Bug Fixes
+
+* **admin:** keep the active tab readable with every accent colour (#141) ([920d8fd](https://github.com/zedensix/nuvio-web/commit/920d8fd2a07bedffb80b0172bc626ff1a570aef4))
+* **player:** stop zoom at the black bars on screens wider than the video ([6521f49](https://github.com/zedensix/nuvio-web/commit/6521f49a559de5877b19aed3716e921b29b4e932))
+
 ## [1.0.44](https://github.com/zedensix/nuvio-web/compare/v1.0.43...v1.0.44) (2026-12-26)
 
 ### Features
