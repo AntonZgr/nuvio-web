@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.46](https://github.com/zedensix/nuvio-web/compare/v1.0.45...v1.0.46) (2026-12-29)
+
+### Bug Fixes
+
+* **deps:** update dependency nodemailer to v10.6.11 (#134) ([f17bdfa](https://github.com/zedensix/nuvio-web/commit/f17bdfafe02fdd012f6ca71afbc7f7281334566d))
+* **deps:** update dependency @sentry/browser to v11.29.0 (#135) ([da9dd40](https://github.com/zedensix/nuvio-web/commit/da9dd401caad698b67cf41f2169402d580c1f6e1))
+
 ## [1.0.45](https://github.com/zedensix/nuvio-web/compare/v1.0.44...v1.0.45) (2026-12-29)
 
 ### Features
