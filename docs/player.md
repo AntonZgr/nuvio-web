@@ -218,6 +218,13 @@ finished episode rolls forward only to one that has aired, and the card comes
 back on its own once the next one does. The air date comes from the addon's
 listing, or from TVmaze when the addon lists nothing past the last episode.
 
+## Info overlay
+
+Pausing, or `I`, lays the title's details over the video: year, rating, runtime,
+synopsis, cast. They come from the first addon that has the title. When that one
+doesn't name the episode (TMDB's "Episode 3") or doesn't list it, the name comes
+from the next installed addon that knows it.
+
 ## System media controls
 
 The lock screen, the media keys and a headset's buttons see what is playing,

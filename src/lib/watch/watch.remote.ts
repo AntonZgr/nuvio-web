@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { getAddonClient, titleMeta } from "#lib/addons/server.js";
+import { findVideo, getAddonClient, titleMeta } from "#lib/addons/server.js";
 import { safeRequestHeaders } from "#lib/core/request-headers.js";
 import { requireProfile } from "#lib/server/guards.js";
 import { pinnedFetch } from "#lib/server/safe-fetch.js";
@@ -22,6 +22,7 @@ export const playbackMeta = query(
 			{ type, id },
 			async (metaType: string, metaId: string) =>
 				(await titleMeta(metaType, metaId))?.meta ?? null,
+			findVideo,
 		);
 	},
 );

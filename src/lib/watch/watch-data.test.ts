@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Meta } from "#lib/addons/index.js";
+import type { Meta, MetaVideo } from "#lib/addons/index.js";
 import { progressRecordFromRow } from "#lib/sync/types.js";
 import type { ProfileData } from "#lib/userdata/types.js";
 import { CONTINUE_WATCHING_LIMIT } from "./continue-watching.ts";
@@ -12,6 +12,7 @@ import {
 	pullStreams,
 	pullSubtitles,
 	pullUpcoming,
+	type VideoLookup,
 } from "./watch-data.ts";
 
 /** Snake-case API rows, stored as the local store keeps them. */
@@ -345,6 +346,8 @@ describe("pullPlaybackResume", () => {
 });
 
 describe("pullPlaybackMeta", () => {
+	const noVideo: VideoLookup = async () => null;
+
 	it("assembles the context from the title's meta", async () => {
 		const lookup = vi.fn(async () => ({
 			id: "tt1",
@@ -355,6 +358,7 @@ describe("pullPlaybackMeta", () => {
 		const context = await pullPlaybackMeta(
 			{ type: "movie", id: "tt1" },
 			lookup as never,
+			noVideo,
 		);
 
 		expect(lookup).toHaveBeenCalledWith("movie", "tt1");
@@ -367,8 +371,107 @@ describe("pullPlaybackMeta", () => {
 			vi.fn(async () => {
 				throw new Error("addon down");
 			}) as never,
+			noVideo,
 		);
 		expect(context).toMatchObject({ contentId: "tt1", season: 1, episode: 2 });
+	});
+
+	// Regression: The Grand Tour played with no episode name, its first addon
+	// (TMDB) not listing season 7 while the second (Cinemeta) names it.
+	describe("names the episode from another addon", () => {
+		const PLAYED = "tt5712554:7:3";
+		const played = (over: Partial<MetaVideo> = {}): MetaVideo => ({
+			id: PLAYED,
+			season: 7,
+			episode: 3,
+			title: "Episode 3",
+			released: "2026-09-04T00:00:00.000Z",
+			...over,
+		});
+		const named = played({
+			title: "It's OK to be Kei",
+			overview: "Tiny cars.",
+			released: "2026-09-04T07:00:00.000Z",
+		});
+		const pull = (videos: MetaVideo[], findVideo: VideoLookup) =>
+			pullPlaybackMeta(
+				{ type: "series", id: PLAYED },
+				async () => ({
+					id: "tmdb:67557",
+					imdb_id: "tt5712554",
+					type: "series",
+					name: "The Grand Tour",
+					videos,
+				}),
+				findVideo,
+			);
+		/** A second addon listing `videos`, filtered as the client would. */
+		const offering = (...videos: MetaVideo[]) =>
+			vi.fn<VideoLookup>(
+				async (_type, _id, accept) => videos.find(accept) ?? null,
+			);
+
+		it("when the title's own addon does not list it", async () => {
+			const findVideo = offering(
+				played({ id: "tt5712554:7:2", episode: 2, title: "Sweat" }),
+				named,
+			);
+			const context = await pull([], findVideo);
+			expect(findVideo.mock.calls[0].slice(0, 2)).toEqual([
+				"series",
+				"tt5712554",
+			]);
+			expect(context.subheading).toBe("S7E3 · It's OK to be Kei");
+			expect(context.info).toMatchObject({
+				episodeTitle: "It's OK to be Kei",
+				episodeOverview: "Tiny cars.",
+			});
+		});
+
+		it.each(["Episode 3", "Épisode 3", "Folge 3", "Episodio 3"])(
+			"when it only calls it %s",
+			async (title) => {
+				const context = await pull(
+					[played({ title, overview: "Kept." })],
+					offering(named),
+				);
+				expect(context.info).toMatchObject({
+					episodeTitle: "It's OK to be Kei",
+					episodeOverview: "Kept.",
+				});
+				expect(context.episodes).toHaveLength(1);
+			},
+		);
+
+		it("but asks nobody when it has a name", async () => {
+			const findVideo = offering(named);
+			const context = await pull([played({ title: "Kei" })], findVideo);
+			expect(context.info.episodeTitle).toBe("Kei");
+			expect(findVideo).not.toHaveBeenCalled();
+		});
+
+		it("but not from an addon that numbers the show differently", async () => {
+			const context = await pull(
+				[played()],
+				offering({ ...named, released: "2026-09-11T00:00:00.000Z" }),
+			);
+			expect(context.info.episodeTitle).toBe("Episode 3");
+		});
+
+		it("but does not hold the player up for a slow or failing one", async () => {
+			vi.useFakeTimers();
+			try {
+				const slow = pull([played()], () => new Promise(() => {}));
+				await vi.advanceTimersByTimeAsync(3000);
+				expect((await slow).info.episodeTitle).toBe("Episode 3");
+			} finally {
+				vi.useRealTimers();
+			}
+			const failed = await pull([played()], () =>
+				Promise.reject(new Error("down")),
+			);
+			expect(failed.info.episodeTitle).toBe("Episode 3");
+		});
 	});
 });
 

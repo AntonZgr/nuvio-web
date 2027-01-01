@@ -1,4 +1,4 @@
-import { getAddonClient, titleMeta } from "#lib/addons/server.js";
+import { findVideo, getAddonClient, titleMeta } from "#lib/addons/server.js";
 import { pullMediaSegments } from "#lib/player/segments-data.js";
 import { CACHE } from "#lib/services/index.js";
 import { profileData } from "#lib/userdata/server.js";
@@ -28,6 +28,7 @@ export const load: PageServerLoad = ({
 	const context = pullPlaybackMeta(
 		video,
 		async (type, id) => (await titleMeta(type, id))?.meta ?? null,
+		findVideo,
 	).catch(() => null);
 	const client = getAddonClient().then((addons) => addons.client);
 	const accountKey = locals.session?.accountKey;
