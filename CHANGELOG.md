@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.47](https://github.com/zedensix/nuvio-web/compare/v1.0.46...v1.0.47) (2027-01-01)
+
+### Bug Fixes
+
+* **player:** show the year and missing episode names in the info overlay (#146) ([d03a403](https://github.com/zedensix/nuvio-web/commit/d03a40395c8ac7a0118601db112ec1244017d0a6))
+
 ## [1.0.46](https://github.com/zedensix/nuvio-web/compare/v1.0.45...v1.0.46) (2026-12-29)
 
 ### Bug Fixes
