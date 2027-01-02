@@ -35,6 +35,7 @@
 	import type { UiSettings } from "#lib/settings/ui-settings.js";
 	import { sync } from "#lib/sync/store.svelte.js";
 	import { createDebridWait } from "#lib/watch/debrid-wait.svelte.js";
+	import { episodeName } from "#lib/watch/episodes.js";
 	import { createPickedLanguages } from "#lib/watch/picked-languages.svelte.js";
 	import {
 		audioRiskyHere,
@@ -364,19 +365,14 @@
 	// "S1E2 · Name" from the meta, never the stream's release name (that lives
 	// in the Sources drawer). Addons that don't name episodes send "Episode 2",
 	// which would only repeat the tag.
-	const episodeName = $derived(
-		context.info.episodeTitle &&
-			!/^episode\s*\d+$/i.test(context.info.episodeTitle.trim())
-			? context.info.episodeTitle
-			: null,
-	);
+	const playingName = $derived(episodeName(context.info.episodeTitle));
 	const subheading = $derived(
-		episodeTag && episodeName ? `${episodeTag} · ${episodeName}` : episodeTag,
+		episodeTag && playingName ? `${episodeTag} · ${playingName}` : episodeTag,
 	);
 	const playerInfo = $derived({
 		...context.info,
 		episodeTitle: episodeTag
-			? (episodeName ?? m.watch_episode_n({ number: parsed.episode ?? 0 }))
+			? (playingName ?? m.watch_episode_n({ number: parsed.episode ?? 0 }))
 			: null,
 	});
 

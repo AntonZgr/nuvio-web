@@ -301,6 +301,58 @@ describe("getMeta", () => {
 		]);
 	});
 
+	// Regression: the player's pause overlay showed no year for these addons.
+	it.each([
+		[{ releaseInfo: "2016–2024", year: "1999" }, "2016–2024"],
+		[{ releaseInfo: "", year: 2016 }, "2016"],
+		[{ released: "2016-11-18T00:00:00.000Z" }, "2016"],
+		[{ released: "soon" }, undefined],
+		[{}, undefined],
+	])("reads the year of %j", async (fields, expected) => {
+		const result = await client(
+			[installed()],
+			fetchStub([
+				[
+					"one.example",
+					{ meta: { id: "tt1", type: "movie", name: "A", ...fields } },
+				],
+			]),
+		).getMeta("movie", "tt1");
+		expect(result?.meta.releaseInfo).toBe(expected);
+	});
+
+	it("finds an episode only a lower-priority addon names", async () => {
+		const two = installed({
+			url: "https://two.example/manifest.json",
+			baseUrl: "https://two.example",
+			manifest: manifest({ id: "org.two", name: "Two" }),
+		});
+		const wrong = installed({
+			url: "https://wrong.example/manifest.json",
+			baseUrl: "https://wrong.example",
+			manifest: manifest({ id: "org.wrong", name: "Wrong" }),
+		});
+		const meta = (id: string, name: string) => ({
+			meta: {
+				id,
+				type: "series",
+				name: "A",
+				videos: [{ id: `${id}:1:1`, name, season: 1, episode: 1 }],
+			},
+		});
+		const addons = client(
+			[installed(), wrong, two],
+			fetchStub([
+				["one.example", { meta: { id: "tt1", type: "series", name: "A" } }],
+				["wrong.example", meta("tt2", "Another show")],
+				["two.example", meta("tt1", "Pilot")],
+			]),
+		);
+		const found = await addons.findVideo("series", "tt1", () => true);
+		expect(found?.title).toBe("Pilot");
+		expect(await addons.findVideo("series", "tt1", () => false)).toBeNull();
+	});
+
 	it("drops repeated trailers, cast and genres", async () => {
 		const result = await client(
 			[installed()],

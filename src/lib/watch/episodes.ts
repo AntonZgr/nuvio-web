@@ -29,6 +29,19 @@ export function isAired(
 	return Number.isNaN(at) || at <= now;
 }
 
+// What TMDB and TVDB call an unnamed episode, in the addon's language.
+const PLACEHOLDER_TITLE =
+	/^(?:(?:[ée]pisod(?:e|io|i)|epis[óo]dio|folge|aflevering|avsnitt|afsnit|odcinek|эпизод|серия)\s*#?\d+|\d+\.\s*(?:episode|folge|bölüm|epizoda|epizód)|第\s*\d+\s*[話话集]|tb[ad])$/iu;
+
+/**
+ * The episode's real name, or `null` when the addon has none: "Episode 2" (or
+ * "Épisode 2", "Folge 2") would only repeat the "S1E2" shown next to it.
+ */
+export function episodeName(title: string | null | undefined): string | null {
+	const name = title?.trim();
+	return name && !PLACEHOLDER_TITLE.test(name) ? name : null;
+}
+
 /** Real episodes (no season 0 / specials), in play order. */
 function ordered(videos: Videos | undefined): Video[] {
 	return (videos ?? [])

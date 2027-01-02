@@ -36,6 +36,7 @@ vi.mock("#lib/server/guards.js", () => ({
 
 vi.mock("#lib/addons/server.js", () => ({
 	getAddonClient: async () => ({ client: state.client }),
+	findVideo: async () => null,
 	titleMeta: (type: string, id: string) => state.titleMeta(type, id),
 }));
 

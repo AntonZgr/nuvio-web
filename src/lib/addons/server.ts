@@ -20,6 +20,7 @@ import type {
 	Meta,
 	MetaCollectionSource,
 	MetaPreview,
+	MetaVideo,
 } from "./types.ts";
 
 export { requireProfile };
@@ -196,6 +197,16 @@ export async function getAddonClient(): Promise<{
 		registry,
 		errors,
 	};
+}
+
+/** `AddonClient.findVideo` on this request's addons. */
+export async function findVideo(
+	type: string,
+	id: string,
+	accept: (video: MetaVideo) => boolean,
+): Promise<MetaVideo | null> {
+	const { client } = await getAddonClient();
+	return client.findVideo(type, id, accept);
 }
 
 export type {

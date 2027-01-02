@@ -6,6 +6,7 @@ import type { ProgressRecord } from "#lib/sync/types.js";
 import type { ProfileData } from "#lib/userdata/types.js";
 import { CONTINUE_WATCHING_LIMIT, resumeName } from "./continue-watching.ts";
 import {
+	episodeName,
 	episodeTitle,
 	nextEpisode,
 	nextToAir,
@@ -13,6 +14,7 @@ import {
 } from "./episodes.ts";
 import {
 	assemblePlaybackContext,
+	currentVideo,
 	type ProgressLike,
 	parseVideoId,
 	resumePoint,
@@ -30,6 +32,15 @@ const CONTINUE_WATCHING_CONCURRENCY = 4;
 /** Injected rather than imported so this module stays free of `$app/server`
  *  (and unit-testable) : the load passes `AddonClient`'s own lookup. */
 export type MetaLookup = (type: string, id: string) => Promise<Meta | null>;
+
+/** `AddonClient.findVideo`, injected for the same reason. */
+export type VideoLookup = AddonClient["findVideo"];
+
+// The player's heading waits on this, and a name isn't worth a slow addon.
+const EPISODE_NAME_TIMEOUT_MS = 3000;
+// Two addons can number a show differently: dates this far apart are two
+// different episodes. Under a week, or a weekly show off by one would pass.
+const SAME_EPISODE_MS = 3 * 86_400_000;
 
 /** A continue-watching card before any addon meta is attached. */
 export interface ResumeRow {
@@ -186,6 +197,65 @@ function listedEpisode(
 	return { season: row.season, episode: row.episode };
 }
 
+function sameAirDate(a: string | undefined, b: string | undefined): boolean {
+	const gap = Math.abs(Date.parse(a ?? "") - Date.parse(b ?? ""));
+	return Number.isNaN(gap) || gap <= SAME_EPISODE_MS;
+}
+
+/**
+ * `meta` with the episode being played named. The addon that answers for the
+ * title may call it "Episode 3", or not list it at all (TMDB stops at season 6
+ * of The Grand Tour, Cinemeta has the seventh): another installed addon often
+ * knows, so its name is borrowed.
+ */
+async function nameEpisode(
+	meta: Meta,
+	video: { id: string; contentId: string; season: number; episode: number },
+	findVideo: VideoLookup,
+): Promise<Meta> {
+	const listed = currentVideo(meta, video.id, video.season, video.episode);
+	if (episodeName(listed?.title)) {
+		return meta;
+	}
+	const season = listed?.season ?? video.season;
+	const episode = listed?.episode ?? video.episode;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const found = await Promise.race([
+		// The IMDb id is the one most addons answer to.
+		findVideo(
+			"series",
+			meta.imdb_id ?? video.contentId,
+			(entry) =>
+				entry.season === season &&
+				entry.episode === episode &&
+				episodeName(entry.title) !== null &&
+				sameAirDate(listed?.released, entry.released),
+		).catch(() => null),
+		new Promise<null>((resolve) => {
+			timer = setTimeout(() => resolve(null), EPISODE_NAME_TIMEOUT_MS);
+		}),
+	]);
+	clearTimeout(timer);
+	if (!found) {
+		return meta;
+	}
+	const videos = meta.videos ?? [];
+	return {
+		...meta,
+		videos: listed
+			? videos.map((entry) =>
+					entry === listed
+						? {
+								...entry,
+								title: found.title,
+								overview: entry.overview || found.overview,
+							}
+						: entry,
+				)
+			: [...videos, { ...found, id: video.id }],
+	};
+}
+
 /**
  * The player's meta half : heading, art, episodes, what's next (resume is
  * `pullPlaybackResume`). Best-effort: a missing addon still yields a context
@@ -194,12 +264,17 @@ function listedEpisode(
 export async function pullPlaybackMeta(
 	video: { type: string; id: string },
 	lookupMeta: MetaLookup,
+	findVideo: VideoLookup,
 ) {
 	const { type, id } = video;
-	const { contentId } = parseVideoId(type, id);
+	const { contentId, season, episode } = parseVideoId(type, id);
 	const metaType: "movie" | "series" = type === "series" ? "series" : "movie";
 	const meta = await lookupMeta(metaType, contentId).catch(() => null);
-	return assemblePlaybackContext({ type, id, meta: meta ?? undefined });
+	const named =
+		meta && metaType === "series" && season != null && episode != null
+			? await nameEpisode(meta, { id, contentId, season, episode }, findVideo)
+			: meta;
+	return assemblePlaybackContext({ type, id, meta: named ?? undefined });
 }
 
 /**

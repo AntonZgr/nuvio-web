@@ -3,6 +3,7 @@ import type { Meta } from "#lib/addons/index.js";
 import {
 	airDateLabel,
 	episodeLabel,
+	episodeName,
 	isAired,
 	nextEpisode,
 	nextToAir,
@@ -143,6 +144,29 @@ describe("airDateLabel", () => {
 	it("reads a date already passed as today", () => {
 		expect(at("2026-09-16T12:00:00Z")).toBe("Airs today");
 	});
+});
+
+describe("episodeName", () => {
+	it.each([
+		"Episode 2",
+		" episode 12 ",
+		"Épisode 2",
+		"Episodio 2",
+		"Folge 2",
+		"第2話",
+		"TBA",
+		"",
+		null,
+	])("has none for %j", (title) => {
+		expect(episodeName(title)).toBeNull();
+	});
+
+	it.each(["Sand Job", "Episode 2: Kin", "Chapter 2", "1917"])(
+		"keeps %j",
+		(title) => {
+			expect(episodeName(title)).toBe(title);
+		},
+	);
 });
 
 describe("episodeLabel", () => {
